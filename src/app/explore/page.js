@@ -11,7 +11,7 @@ export const metadata = {
   description: "Explore seven continents, natural wonders and an interactive world map of countries and territories.",
 };
 
-export const dynamic = "force-dynamic";
+export const revalidate = 3600;
 
 export default async function ExplorePage() {
   let continents = [];
@@ -22,7 +22,10 @@ export default async function ExplorePage() {
     const all = await listCountries({ limit: 300, sort: "name" });
     points = all.data
       .filter((c) => c.lat !== null && c.lng !== null)
-      .map((c) => ({ slug: c.slug, name: c.name, capital: c.capital, continent: c.continent, lat: c.lat, lng: c.lng }));
+      .map((c) => ({
+        slug: c.slug, name: c.name, capital: c.capital, continent: c.continent, lat: c.lat, lng: c.lng,
+        href: `/countries/${c.slug}`, flagPng: c.flagPng, summary: c.description ? String(c.description).slice(0, 180) : "",
+      }));
     nature = (await listCountries({ tag: "nature", limit: 8 })).data;
   } catch {
     // Empty states below explain how to seed.

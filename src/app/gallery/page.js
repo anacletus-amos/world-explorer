@@ -1,8 +1,8 @@
 import HeroSlideshow from "@/components/hero/HeroSlideshow.js";
 import GalleryGrid from "@/components/gallery/GalleryGrid.js";
 import Pagination from "@/components/ui/Pagination.js";
-import { listCountries, listMedia } from "@/lib/db/queries.js";
-import { HEROES } from "@/lib/images.js";
+import { listCountries, listGalleryMedia } from "@/lib/db/queries.js";
+import { HEROES, MEDIA_CATEGORIES } from "@/lib/images.js";
 import { parsePagination } from "@/lib/format.js";
 
 export const metadata = {
@@ -10,20 +10,19 @@ export const metadata = {
   description: "Travel photography from around the world — filter by category or country. Attribution shown exactly as recorded.",
 };
 
-export const dynamic = "force-dynamic";
-
-const CATEGORIES = ["landscape", "city", "heritage", "nature", "food", "coast", "flag", "culture"];
+const CATEGORIES = MEDIA_CATEGORIES;
 
 export default async function GalleryPage({ searchParams }) {
   const sp = await searchParams;
   const category = sp.category || "";
   const country = sp.country || "";
+  const q = sp.q || "";
   const { page, limit } = parsePagination(new URLSearchParams(sp), { defaultLimit: 24 });
 
   let result = { data: [], meta: { page, limit, total: 0, totalPages: 1 } };
   let countries = [];
   try {
-    result = await listMedia({ category, countrySlug: country, page, limit });
+    result = await listGalleryMedia({ globalOnly: true, category, countrySlug: country, q, page, limit, includeFlags: category === "flag" });
     countries = (await listCountries({ limit: 300, sort: "name" })).data;
   } catch { /* empty state below */ }
 
@@ -55,8 +54,12 @@ export default async function GalleryPage({ searchParams }) {
                 {countries.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
               </select>
             </div>
+            <div className="field">
+              <label htmlFor="gallery-q">Search images</label>
+              <input className="input" id="gallery-q" name="q" type="search" defaultValue={q} placeholder="Title or description…" />
+            </div>
             <button className="btn btn--accent" type="submit">Filter gallery</button>
-            {(category || country) ? <a className="btn btn--ghost" href="/gallery">Clear</a> : null}
+            {(category || country || q) ? <a className="btn btn--ghost" href="/gallery">Clear</a> : null}
           </form>
 
           <p className="results-meta" aria-live="polite">
@@ -66,7 +69,7 @@ export default async function GalleryPage({ searchParams }) {
           {result.data.length ? (
             <>
               <GalleryGrid items={result.data} />
-              <Pagination basePath="/gallery" params={{ category, country }} page={result.meta.page} totalPages={result.meta.totalPages} />
+              <Pagination basePath="/gallery" params={{ category, country, q }} page={result.meta.page} totalPages={result.meta.totalPages} />
             </>
           ) : (
             <div className="empty-state">

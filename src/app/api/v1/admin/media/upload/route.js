@@ -5,19 +5,15 @@ import { isAdmin } from "@/lib/auth.js";
 import { upsertMedia, getMediaBySlug, getCountryForAdmin, recordAudit } from "@/lib/db/queries.js";
 import { MEDIA_CATEGORIES, placementNote } from "@/lib/media-admin.js";
 import { slugify } from "@/lib/format.js";
-import { uploadsDir } from "@/lib/uploads.js";
-import { json, apiError } from "@/lib/api.js";
+import { uploadsDir, sniffImageType } from "@/lib/uploads.js";
+import { json, apiError, crossOriginError } from "@/lib/api.js";
+import { revalidatePublicContent } from "@/lib/revalidate.js";
 
 const MAX_BYTES = 5 * 1024 * 1024; // 5 MB
-const EXT_BY_TYPE = {
-  "image/jpeg": ".jpg",
-  "image/png": ".png",
-  "image/webp": ".webp",
-  "image/gif": ".gif",
-  "image/avif": ".avif",
-};
 
 export async function POST(request) {
+  const csrf = crossOriginError(request);
+  if (csrf) return csrf;
   if (!(await isAdmin())) return apiError("Administrator authentication required.", 401, "unauthorized");
   let form;
   try {
@@ -27,9 +23,10 @@ export async function POST(request) {
   }
   const file = form.get("file");
   if (!file || typeof file === "string") return apiError("No image file was provided.", 422, "validation");
-  const ext = EXT_BY_TYPE[file.type];
-  if (!ext) return apiError("Only JPEG, PNG, WebP, GIF or AVIF images can be uploaded.", 422, "validation");
   if (file.size > MAX_BYTES) return apiError("Image is larger than the 5 MB upload limit.", 422, "validation");
+  const bytes = Buffer.from(await file.arrayBuffer());
+  const ext = sniffImageType(bytes);
+  if (!ext) return apiError("Only valid JPEG, PNG, WebP, GIF or AVIF images can be uploaded.", 422, "validation");
 
   const text = (name, max = 2000) => String(form.get(name) || "").trim().slice(0, max);
   const title = text("title", 200) || file.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").trim() || "Uploaded image";
@@ -43,11 +40,10 @@ export async function POST(request) {
     if (!country) return apiError(`Country "${countrySlug}" does not exist in the directory.`, 422, "validation");
   }
 
+  const dir = uploadsDir();
+  const filename = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}${ext}`;
   try {
-    const dir = uploadsDir();
     await fs.mkdir(dir, { recursive: true });
-    const filename = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}${ext}`;
-    const bytes = Buffer.from(await file.arrayBuffer());
     await fs.writeFile(path.join(dir, filename), bytes);
 
     const baseSlug = slugify(title) || "image";
@@ -66,11 +62,17 @@ export async function POST(request) {
       attribution: text("attribution", 500) || null,
       countrySlug,
       category,
+      destinationSlug: text("destinationSlug", 200) || null,
+      citySlug: text("citySlug", 200) || null,
+      isPublished: form.get("isPublished") !== "false",
     });
     const created = await getMediaBySlug(slug);
     await recordAudit("media.upload", "media", slug, `device upload, category=${category}, country=${countrySlug || "none"}`);
+    revalidatePublicContent();
     return json({ data: created, meta: { placedIn: placementNote(created) } }, { status: 201 });
   } catch {
+    // Never leave an orphaned file behind when the database write fails.
+    await fs.unlink(path.join(dir, filename)).catch(() => {});
     return apiError("Could not store the uploaded image.", 500, "server_error");
   }
 }

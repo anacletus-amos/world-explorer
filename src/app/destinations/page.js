@@ -12,8 +12,6 @@ export const metadata = {
   description: "Destination inspiration from the World Explorer directory — browse places by continent and population.",
 };
 
-export const dynamic = "force-dynamic";
-
 export default async function DestinationsPage({ searchParams }) {
   const sp = await searchParams;
   const continent = sp.continent || "";

@@ -8,6 +8,13 @@
     "build": "next build",
     "start": "next start",
     "seed": "node scripts/seed.mjs",
+    "seed:tourism": "node scripts/seed-tourism.mjs",
+    "verify:db": "node scripts/verify-db.mjs",
+    "verify:media": "node scripts/verify-media.mjs",
+    "verify:tourism": "node scripts/verify-tourism-links.mjs",
+    "verify:routes": "node scripts/smoke-test.mjs",
+    "audit:viewport": "node scripts/audit-viewport.mjs",
+    "audit:html": "node scripts/audit-html.mjs",
     "hash-password": "node scripts/hash-password.mjs",
     "test": "node --test tests/"
   },

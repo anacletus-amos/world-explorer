@@ -1,10 +1,11 @@
 import { isAdmin } from "@/lib/auth.js";
 import {
-  listCountries, updateCountryAdmin, recordAudit, upsertCountry, getCountryForAdmin, deleteCountryBySlug,
+  listCountries, updateCountryAdmin, recordAudit, upsertCountry, getCountryForAdmin, getCountryUsage, deleteCountryCascade,
 } from "@/lib/db/queries.js";
 import { CONTINENTS } from "@/lib/continents.js";
 import { parsePagination, slugify } from "@/lib/format.js";
-import { json, apiError, requireString, optionalBoolean } from "@/lib/api.js";
+import { json, apiError, requireString, optionalBoolean, crossOriginError } from "@/lib/api.js";
+import { revalidatePublicContent } from "@/lib/revalidate.js";
 
 export async function GET(request) {
   if (!(await isAdmin())) return apiError("Administrator authentication required.", 401, "unauthorized");
@@ -26,6 +27,8 @@ export async function GET(request) {
 }
 
 export async function PATCH(request) {
+  const csrf = crossOriginError(request);
+  if (csrf) return csrf;
   if (!(await isAdmin())) return apiError("Administrator authentication required.", 401, "unauthorized");
   let body;
   try {
@@ -58,6 +61,7 @@ export async function PATCH(request) {
     const updated = await updateCountryAdmin(slug, patch);
     if (!updated) return apiError("Country not found.", 404, "not_found");
     await recordAudit("country.update", "country", slug, `fields: ${Object.keys(patch).join(", ")}`);
+    revalidatePublicContent();
     return json({ data: updated });
   } catch {
     return apiError("Could not update this country.", 500, "server_error");
@@ -65,6 +69,8 @@ export async function PATCH(request) {
 }
 
 export async function POST(request) {
+  const csrf = crossOriginError(request);
+  if (csrf) return csrf;
   if (!(await isAdmin())) return apiError("Administrator authentication required.", 401, "unauthorized");
   let body;
   try { body = await request.json(); } catch { return apiError("Invalid JSON body.", 400, "invalid_body"); }
@@ -94,6 +100,7 @@ export async function POST(request) {
     if (!isPublished) await updateCountryAdmin(slug, { isPublished: false });
     const created = await getCountryForAdmin(slug);
     await recordAudit("country.create", "country", slug, name);
+    revalidatePublicContent();
     return json({ data: created }, { status: 201 });
   } catch {
     return apiError("Could not create this country.", 500, "server_error");
@@ -101,14 +108,31 @@ export async function POST(request) {
 }
 
 export async function DELETE(request) {
+  const csrf = crossOriginError(request);
+  if (csrf) return csrf;
   if (!(await isAdmin())) return apiError("Administrator authentication required.", 401, "unauthorized");
-  const slug = new URL(request.url).searchParams.get("slug");
+  const url = new URL(request.url);
+  const slug = url.searchParams.get("slug");
   if (!slug) return apiError("slug query parameter is required.", 400, "validation");
+  const force = url.searchParams.get("force") === "1";
   try {
-    const deleted = await deleteCountryBySlug(slug);
+    if (!(await getCountryForAdmin(slug))) return apiError("Country not found.", 404, "not_found");
+    const usage = await getCountryUsage(slug);
+    const total = Object.values(usage).reduce((a, b) => a + b, 0);
+    if (total > 0 && !force) {
+      return json({
+        error: {
+          message: `“${slug}” still has ${total} related records (media, placements, places, content, stories or tourism links). Media files are preserved, but country-scoped records would be removed. Repeat with force=1 after confirming.`,
+          code: "in_use",
+        },
+        usage,
+      }, { status: 409 });
+    }
+    const deleted = await deleteCountryCascade(slug);
     if (!deleted) return apiError("Country not found.", 404, "not_found");
-    await recordAudit("country.delete", "country", slug, deleted.name);
-    return json({ data: { deleted: true, slug } });
+    await recordAudit("country.delete", "country", slug, `${deleted.name}${total ? ` (forced, ${total} related records)` : ""}`);
+    revalidatePublicContent();
+    return json({ data: { deleted: true, slug, usage } });
   } catch {
     return apiError("Could not delete this country.", 500, "server_error");
   }

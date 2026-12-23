@@ -1,9 +1,10 @@
 import { isAdmin } from "@/lib/auth.js";
 import {
-  listAdminStories, upsertStory, getStoryForAdmin, updateStoryBySlug, deleteStoryBySlug, recordAudit,
+  listAdminStories, upsertStory, getStoryForAdmin, updateStoryBySlug, deleteStoryBySlug, recordAudit, getCountryForAdmin,
 } from "@/lib/db/queries.js";
 import { parsePagination, slugify } from "@/lib/format.js";
-import { json, apiError } from "@/lib/api.js";
+import { json, apiError, crossOriginError } from "@/lib/api.js";
+import { revalidatePublicContent } from "@/lib/revalidate.js";
 
 function cleanFields(body, { partial = false } = {}) {
   const has = (k) => body?.[k] !== undefined;
@@ -31,7 +32,16 @@ function cleanFields(body, { partial = false } = {}) {
     if (typeof body.isPublished !== "boolean") return { error: "isPublished must be a boolean." };
     out.isPublished = body.isPublished;
   }
+  if (has("countrySlug")) {
+    out.countrySlug = typeof body.countrySlug === "string" ? body.countrySlug.trim().slice(0, 200) : "";
+  }
   return { fields: out };
+}
+
+async function checkCountry(fields) {
+  if (!fields?.countrySlug) return null;
+  const country = await getCountryForAdmin(fields.countrySlug);
+  return country ? null : `Country “${fields.countrySlug}” does not exist in the directory.`;
 }
 
 export async function GET(request) {
@@ -47,11 +57,15 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
+  const csrf = crossOriginError(request);
+  if (csrf) return csrf;
   if (!(await isAdmin())) return apiError("Administrator authentication required.", 401, "unauthorized");
   let body;
   try { body = await request.json(); } catch { return apiError("Invalid JSON body.", 400, "invalid_body"); }
   const checked = cleanFields(body, { partial: false });
   if (checked.error) return apiError(checked.error, 422, "validation");
+  const countryError = await checkCountry(checked.fields);
+  if (countryError) return apiError(countryError, 422, "validation");
   try {
     let slug = slugify(checked.fields.title) || "story";
     for (let i = 0; i < 8 && (await getStoryForAdmin(slug)); i += 1) {
@@ -61,6 +75,7 @@ export async function POST(request) {
     if (checked.fields.isPublished === false) await updateStoryBySlug(slug, { isPublished: false });
     const created = await getStoryForAdmin(slug);
     await recordAudit("story.create", "story", slug, created.title);
+    revalidatePublicContent();
     return json({ data: created }, { status: 201 });
   } catch {
     return apiError("Could not create this story.", 500, "server_error");
@@ -68,16 +83,21 @@ export async function POST(request) {
 }
 
 export async function PATCH(request) {
+  const csrf = crossOriginError(request);
+  if (csrf) return csrf;
   if (!(await isAdmin())) return apiError("Administrator authentication required.", 401, "unauthorized");
   let body;
   try { body = await request.json(); } catch { return apiError("Invalid JSON body.", 400, "invalid_body"); }
   if (typeof body?.slug !== "string" || !body.slug) return apiError("slug is required.", 400, "validation");
   const checked = cleanFields(body, { partial: true });
   if (checked.error) return apiError(checked.error, 422, "validation");
+  const countryError = await checkCountry(checked.fields);
+  if (countryError) return apiError(countryError, 422, "validation");
   try {
     const updated = await updateStoryBySlug(body.slug, checked.fields);
     if (!updated) return apiError("Story not found.", 404, "not_found");
     await recordAudit("story.update", "story", body.slug, `fields: ${Object.keys(checked.fields).join(", ")}`);
+    revalidatePublicContent();
     return json({ data: updated });
   } catch {
     return apiError("Could not update this story.", 500, "server_error");
@@ -85,6 +105,8 @@ export async function PATCH(request) {
 }
 
 export async function DELETE(request) {
+  const csrf = crossOriginError(request);
+  if (csrf) return csrf;
   if (!(await isAdmin())) return apiError("Administrator authentication required.", 401, "unauthorized");
   const slug = new URL(request.url).searchParams.get("slug");
   if (!slug) return apiError("slug query parameter is required.", 400, "validation");
@@ -92,6 +114,7 @@ export async function DELETE(request) {
     const deleted = await deleteStoryBySlug(slug);
     if (!deleted) return apiError("Story not found.", 404, "not_found");
     await recordAudit("story.delete", "story", slug, deleted.title);
+    revalidatePublicContent();
     return json({ data: { deleted: true, slug } });
   } catch {
     return apiError("Could not delete this story.", 500, "server_error");

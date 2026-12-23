@@ -150,6 +150,33 @@ export async function isAdmin() {
   return (await getSession()) !== null;
 }
 
+/**
+ * Role permissions are enforced on the server for every admin mutation.
+ * The interface may hide unavailable actions, but this check is the boundary.
+ */
+export const ROLE_PERMISSIONS = {
+  admin: ["content", "media", "countries", "tourism", "settings", "users"],
+  editor: ["content", "media"],
+};
+
+export function permissionsFor(role) {
+  return ROLE_PERMISSIONS[role] || [];
+}
+
+/**
+ * Verify an administrator session (and optionally one permission).
+ * Returns { session } on success or { error, status } for a consistent
+ * JSON error response in route handlers.
+ */
+export async function requireAdmin(permission = null) {
+  const session = await getSession();
+  if (!session) return { error: "Administrator authentication required.", status: 401 };
+  if (permission && !permissionsFor(session.role).includes(permission)) {
+    return { error: `Your role (${session.role}) does not allow this action.`, status: 403 };
+  }
+  return { session };
+}
+
 export function sessionCookieOptions() {
   return {
     httpOnly: true,

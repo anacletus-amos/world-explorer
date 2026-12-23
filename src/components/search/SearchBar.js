@@ -6,7 +6,7 @@ export default function SearchBar({ defaultValue = "", placeholder = "Search cou
   return (
     <form action="/search" method="get" role="search" className="search-form">
       <div className="search-form__grow">
-        <label htmlFor="global-search" style={{ position: "absolute", left: "-9999px" }}>Search World Explorer</label>
+        <label htmlFor="global-search" className="visually-hidden">Search World Explorer</label>
         <input
           id="global-search"
           className="input"

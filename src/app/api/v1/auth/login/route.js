@@ -1,5 +1,5 @@
 import { verifyAdminLogin, createSessionToken, ensureBootstrapAdmin, sessionCookieOptions, SESSION_COOKIE } from "@/lib/auth.js";
-import { json, apiError } from "@/lib/api.js";
+import { json, apiError, crossOriginError } from "@/lib/api.js";
 
 /** Very small in-memory brute-force guard for the admin login. */
 const attempts = new Map();
@@ -18,6 +18,8 @@ function tooMany(ip) {
 }
 
 export async function POST(request) {
+  const csrf = crossOriginError(request);
+  if (csrf) return csrf;
   let body;
   try {
     body = await request.json();

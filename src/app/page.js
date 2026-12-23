@@ -9,7 +9,7 @@ import { CountryCard, ContentCard, SectionHead, ContinentTile } from "@/componen
 import { listCountries, listContinentsWithCounts, listMedia, listStories, getStats } from "@/lib/db/queries.js";
 import { HEROES, PHOTO, photoUrl } from "@/lib/images.js";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 3600;
 
 async function safe(fn, fallback) {
   try { return await fn(); } catch { return fallback; }

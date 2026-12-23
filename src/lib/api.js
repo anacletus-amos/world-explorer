@@ -23,3 +23,18 @@ export function optionalBoolean(value, field) {
   if (typeof value !== "boolean") return { error: `${field} must be a boolean.` };
   return { value };
 }
+
+/**
+ * Lightweight CSRF guard for authenticated mutations: when a browser sends
+ * an Origin header it must match the request host. Requests without Origin
+ * (server-to-server, curl) still require the signed session cookie.
+ */
+export function crossOriginError(request) {
+  const origin = request.headers.get("origin");
+  if (!origin) return null;
+  const host = request.headers.get("host");
+  try {
+    if (new URL(origin).host === host) return null;
+  } catch { /* malformed Origin is rejected below */ }
+  return apiError("Cross-origin request refused.", 403, "forbidden");
+}

@@ -91,6 +91,21 @@ export async function validateMediaFields(body, { partial = false } = {}) {
     }
     out.category = category;
   }
+  for (const field of ["destinationSlug", "citySlug"]) {
+    if (!partial || has(field)) out[field] = cleanText(body?.[field], 200) || null;
+  }
+  if (out.destinationSlug && out.countrySlug === null) {
+    return { error: "Choose a country before assigning a destination." };
+  }
+  if (has("displayOrder")) {
+    const n = Number(body.displayOrder);
+    if (!Number.isFinite(n)) return { error: "displayOrder must be a number." };
+    out.displayOrder = Math.trunc(n);
+  }
+  if (has("isPublished")) {
+    if (typeof body.isPublished !== "boolean") return { error: "isPublished must be a boolean." };
+    out.isPublished = body.isPublished;
+  }
   if (!partial || has("countrySlug")) {
     const slugField = body?.countrySlug ?? body?.country ?? "";
     const countrySlug = cleanText(slugField, 200);
@@ -107,7 +122,12 @@ export async function validateMediaFields(body, { partial = false } = {}) {
 
 export function placementNote(media) {
   const places = ["Global Gallery"];
-  if (media.countrySlug) places.push("the country page for that place");
-  if (media.countrySlug && media.category === "wildlife") places.push("its Wildlife section");
+  if (media.countrySlug) {
+    places.push(`the ${media.countrySlug} country page`);
+    if (media.category !== "flag") places.push("its country gallery");
+    if (media.category === "wildlife") places.push("its Wildlife section");
+    if (media.category === "culture") places.push("its Culture section");
+    if (media.category === "food") places.push("its Food section");
+  }
   return places;
 }

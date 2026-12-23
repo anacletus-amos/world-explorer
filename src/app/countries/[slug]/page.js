@@ -5,17 +5,32 @@ import { ArrowLeft, ArrowRight, Camera, ExternalLink } from "lucide-react";
 import HeroSlideshow from "@/components/hero/HeroSlideshow.js";
 import Carousel from "@/components/carousel/Carousel.js";
 import MapSection from "@/components/map/MapSection.js";
+import CountrySectionLinks from "@/components/country/CountrySectionLinks.js";
 import { CountryCard, SectionHead } from "@/components/cards/Cards.js";
-import { getCountryBySlug, listRelatedCountries, listMedia } from "@/lib/db/queries.js";
+import { getCountryCached } from "@/lib/country-data.js";
+import { listRelatedCountries, listCountrySectionMedia, listGalleryMedia, listAllCountrySlugs } from "@/lib/db/queries.js";
 import { CONTINENT_IMAGES, HEROES, PHOTO, photoUrl } from "@/lib/images.js";
 import { formatArea, formatNumber, siteUrl } from "@/lib/format.js";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 3600;
+
+/**
+ * Enables ISR for the country route. These are prerendered at build time;
+ * every other country is generated on first request and cached, then
+ * invalidated on demand when an administrator changes content.
+ */
+export async function generateStaticParams() {
+  try {
+    return (await listAllCountrySlugs()).slice(0, 24).map((slug) => ({ slug }));
+  } catch {
+    return [];
+  }
+}
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
   let country = null;
-  try { country = await getCountryBySlug(slug); } catch { country = null; }
+  try { country = await getCountryCached(slug); } catch { country = null; }
   if (!country) return { title: "Country not found" };
   const title = `${country.name} — Geography, Culture & Travel`;
   const description = country.description || `Explore ${country.name}: capital ${country.capital || "—"}, geography, language, currency and travel context.`;
@@ -49,13 +64,11 @@ export default async function CountryDetailPage({ params }) {
   let gallery = [];
   let wildlifeGallery = [];
   try {
-    country = await getCountryBySlug(slug);
+    country = await getCountryCached(slug);
     if (country) {
       related = await listRelatedCountries(country, 8);
-      gallery = (await listMedia({ countrySlug: slug, limit: 24 })).data;
-      wildlifeGallery = gallery.filter((m) => m.category === "wildlife");
-      const wildlifeSlugs = new Set(wildlifeGallery.map((m) => m.slug));
-      gallery = gallery.filter((m) => !wildlifeSlugs.has(m.slug));
+      gallery = (await listGalleryMedia({ countrySlug: slug, limit: 24 })).data;
+      wildlifeGallery = await listCountrySectionMedia(slug, { placement: "country_wildlife", limit: 8 });
     }
   } catch {
     country = null;
@@ -113,6 +126,8 @@ export default async function CountryDetailPage({ params }) {
             <Fact term="Position">{country.lat !== null ? `${country.lat.toFixed(2)}°, ${country.lng.toFixed(2)}°` : "—"}<small>Source-dataset coordinates</small></Fact>
             <Fact term="Landlocked">{country.landlocked ? "Yes" : "No"}{country.borders.length ? <small>Borders: {country.borders.join(", ")}</small> : <small>No land borders recorded</small>}</Fact>
           </dl>
+
+          <CountrySectionLinks countrySlug={country.slug} countryName={country.name} />
 
           <div className="split" style={{ marginTop: "2.6rem", alignItems: "start" }}>
             <div className="prose">

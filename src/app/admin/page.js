@@ -3,9 +3,10 @@ import { redirect } from "next/navigation";
 import { ExternalLink } from "lucide-react";
 import { getSession } from "@/lib/auth.js";
 import {
-  getStats, listCountries, listAudit, listAdminMedia, listAdminStories, listUsers,
+  getStats, listCountries, listAudit, listAdminMedia, listAdminStories, listUsers, listPlacements,
 } from "@/lib/db/queries.js";
 import { CountryEditor, SignOutButton } from "@/components/admin/AdminControls.js";
+import { PlacementManager } from "@/components/admin/ContentSuite.js";
 import {
   AddMediaForm, MediaEditor, MediaThumb, DeleteMediaButton,
   AddStoryForm, StoryEditor, DeleteStoryButton,
@@ -49,6 +50,19 @@ export default async function AdminDashboardPage({ searchParams }) {
   ]);
   const countryOptions = (allCountries.data || []).map((c) => ({ slug: c.slug, name: c.name }));
 
+  let placementsByMedia = new Map();
+  try {
+    const ids = mediaResult.data.map((m) => m.id);
+    if (ids.length) {
+      const placements = await listPlacements({ mediaIds: ids, limit: 1000 });
+      placementsByMedia = placements.reduce((map, p) => {
+        if (!map.has(p.mediaId)) map.set(p.mediaId, []);
+        map.get(p.mediaId).push(p);
+        return map;
+      }, new Map());
+    }
+  } catch { placementsByMedia = new Map(); }
+
   return (
     <section className="section section--tight">
       <div className="container admin-shell">
@@ -70,6 +84,7 @@ export default async function AdminDashboardPage({ searchParams }) {
           <a className="chip" href="#countries">Countries</a>
           <a className="chip" href="#users">Administrator</a>
           <a className="chip" href="#audit">Audit log</a>
+          <Link className="chip" href="/admin/content">Country content, places &amp; tourism</Link>
         </nav>
 
         {/* ---- Administrator profile ---- */}
@@ -109,6 +124,10 @@ export default async function AdminDashboardPage({ searchParams }) {
               <div className="stat-card"><div className="stat-num">{formatNumber(stats.unpublishedCountries)}</div><div className="stat-label">Unpublished drafts</div></div>
               <div className="stat-card"><div className="stat-num">{formatNumber(stats.media)}</div><div className="stat-label">Media records</div></div>
               <div className="stat-card"><div className="stat-num">{formatNumber(stats.stories)}</div><div className="stat-label">Published stories</div></div>
+              <div className="stat-card"><div className="stat-num">{formatNumber(stats.placements)}</div><div className="stat-label">Image placements</div></div>
+              <div className="stat-card"><div className="stat-num">{formatNumber(stats.sections)}</div><div className="stat-label">Country content entries</div></div>
+              <div className="stat-card"><div className="stat-num">{formatNumber(stats.places)}</div><div className="stat-label">Destinations, cities &amp; attractions</div></div>
+              <div className="stat-card"><div className="stat-num">{formatNumber(stats.tourismResources)}</div><div className="stat-label">Verified tourism resources</div></div>
             </div>
 
             {/* ---- Media / asset management ---- */}
@@ -177,6 +196,7 @@ export default async function AdminDashboardPage({ searchParams }) {
                                   <summary>Edit image</summary>
                                   <div style={{ marginTop: "0.8rem", minWidth: 300 }}>
                                     <MediaEditor media={m} countries={countryOptions} />
+                                    <PlacementManager media={m} countries={countryOptions} initialPlacements={placementsByMedia.get(m.id) || []} />
                                   </div>
                                 </details>
                                 <DeleteMediaButton media={m} />

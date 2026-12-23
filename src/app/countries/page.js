@@ -11,8 +11,6 @@ export const metadata = {
   description: "Browse every country and territory in the World Explorer directory — search by name or capital, filter by continent.",
 };
 
-export const dynamic = "force-dynamic";
-
 const SORT_OPTIONS = [
   { value: "name", label: "Name (A–Z)" },
   { value: "population", label: "Population (highest first)" },

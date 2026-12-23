@@ -67,11 +67,12 @@ export default function Header() {
                 type="button"
                 className={`nav-link${isActive(pathname, "/explore") || isActive(pathname, "/countries") ? " is-active" : ""}`}
                 aria-expanded={exploreOpen}
+                aria-controls="explore-menu"
                 onClick={() => { setExploreOpen((v) => !v); setDiscoverOpen(false); }}
               >
                 Explore <ChevronDown size={15} aria-hidden="true" />
               </button>
-              <div className={`nav-dropdown${exploreOpen ? " is-open" : ""}`}>
+              <div id="explore-menu" className={`nav-dropdown${exploreOpen ? " is-open" : ""}`}>
                 <Link href="/explore">Explore the world <small>Continents, map & highlights</small></Link>
                 <Link href="/countries">All countries <small>Browse the full directory</small></Link>
                 {CONTINENTS.map((c) => (
@@ -90,11 +91,12 @@ export default function Header() {
                 type="button"
                 className={`nav-link${DISCOVER_LINKS.some((l) => isActive(pathname, l.href)) ? " is-active" : ""}`}
                 aria-expanded={discoverOpen}
+                aria-controls="discover-menu"
                 onClick={() => { setDiscoverOpen((v) => !v); setExploreOpen(false); }}
               >
                 Discover <ChevronDown size={15} aria-hidden="true" />
               </button>
-              <div className={`nav-dropdown${discoverOpen ? " is-open" : ""}`}>
+              <div id="discover-menu" className={`nav-dropdown${discoverOpen ? " is-open" : ""}`}>
                 {DISCOVER_LINKS.map((l) => (
                   <Link key={l.href} href={l.href} onClick={() => setDiscoverOpen(false)}>{l.label} <small>{l.hint}</small></Link>
                 ))}
@@ -121,6 +123,7 @@ export default function Header() {
             type="button"
             className="btn btn--ghost btn--icon mobile-toggle"
             aria-expanded={mobileOpen}
+            aria-controls="mobile-menu"
             aria-label={mobileOpen ? "Close menu" : "Open menu"}
             onClick={() => setMobileOpen((v) => !v)}
           >
@@ -129,7 +132,7 @@ export default function Header() {
         </div>
       </div>
 
-      <div className={`mobile-menu${mobileOpen ? " is-open" : ""}`}>
+      <div id="mobile-menu" className={`mobile-menu${mobileOpen ? " is-open" : ""}`}>
         <div className="container">
           <div className="mobile-search">
             <form action="/search" method="get" role="search" style={{ display: "flex", gap: "0.6rem" }}>

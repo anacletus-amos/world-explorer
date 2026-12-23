@@ -1,7 +1,7 @@
 import TagPage from "@/components/sections/TagPage.js";
 import { PHOTO } from "@/lib/images.js";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 3600;
 
 export const metadata = {
   title: "Food & Cuisine",

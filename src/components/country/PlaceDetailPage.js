@@ -1,0 +1,187 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowRight, ExternalLink, MapPin } from "lucide-react";
+import MapSection from "@/components/map/MapSection.js";
+import GalleryGrid from "@/components/gallery/GalleryGrid.js";
+import { SectionHead } from "@/components/cards/Cards.js";
+import { CountryFactCard, CountryMediaCard } from "@/components/country/CountryFacts.js";
+import { getCountryCached } from "@/lib/country-data.js";
+import {
+  getPlace, listPlaces, listPlaceMedia, listCountrySectionMedia, listGalleryMedia,
+  listTourismResources,
+} from "@/lib/db/queries.js";
+import { placeHref, placeTypeLabel } from "@/lib/country-sections.js";
+import { slugify } from "@/lib/format.js";
+import { breadcrumbJsonLd, placeJsonLd } from "@/lib/seo.js";
+
+function host(url) {
+  try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return url; }
+}
+
+/**
+ * Destination, city and attraction detail page.
+ * The capital city always has a detail page even before an administrator
+ * records it as a place: it is real data from the country record, clearly
+ * labelled as a country-dataset capital rather than invented city content.
+ */
+export default async function PlaceDetailPage({ countrySlug, type, slug }) {
+  const country = await getCountryCached(countrySlug);
+  if (!country) notFound();
+
+  let place = await getPlace(countrySlug, type, slug).catch(() => null);
+  if (!place && type === "city" && country.capital && slug === slugify(country.capital)) {
+    place = {
+      id: null,
+      countrySlug,
+      type: "city",
+      slug,
+      name: country.capital,
+      summary: `Capital city of ${country.name}, recorded in the country dataset.`,
+      description: `The capital of ${country.name} as recorded in the country dataset. Country-level facts shown here (area, population, coordinates) describe the whole country, not the city itself.`,
+      lat: country.lat,
+      lng: country.lng,
+      isCapital: true,
+      isFeatured: false,
+      isPublished: true,
+    };
+  }
+  if (!place) notFound();
+
+  const [media, fallbackMedia, gallery, tourism, relatedResult] = await Promise.all([
+    place.id ? listPlaceMedia(countrySlug, place.id, 12).catch(() => []) : Promise.resolve([]),
+    listCountrySectionMedia(countrySlug, { placement: `country_${type === "city" ? "cities" : type === "destination" ? "destinations" : "attractions"}`, limit: 8 }).catch(() => []),
+    listGalleryMedia({ countrySlug, limit: 6 }).catch(() => ({ data: [] })),
+    listTourismResources({ countrySlug }).catch(() => []),
+    listPlaces({ countrySlug, type, limit: 8 }).catch(() => ({ data: [] })),
+  ]);
+  const related = (relatedResult.data || []).filter((p) => p.slug !== place.slug).slice(0, 6);
+  const images = media.length ? media : fallbackMedia;
+
+  const sectionSlug = type === "city" ? "cities" : type === "destination" ? "destinations" : "attractions";
+  const sectionLabel = type === "city" ? "Cities" : type === "destination" ? "Destinations" : "Attractions";
+  const mapPoints = [];
+  if (place.lat !== null && place.lng !== null) {
+    mapPoints.push({ slug: place.slug, name: place.name, capital: country.name, continent: country.continent, lat: place.lat, lng: place.lng, href: placeHref(country.slug, type, place.slug) });
+  } else if (country.lat !== null) {
+    mapPoints.push({ slug: country.slug, name: country.name, capital: country.capital, continent: country.continent, lat: country.lat, lng: country.lng, href: `/countries/${country.slug}` });
+  }
+
+  return (
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(breadcrumbJsonLd([
+            { name: "Home", href: "/" },
+            { name: "Countries", href: "/countries" },
+            { name: country.name, href: `/countries/${country.slug}` },
+            { name: sectionLabel, href: `/countries/${country.slug}/${sectionSlug}` },
+            { name: place.name },
+          ])),
+        }}
+      />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(placeJsonLd({ place, country, type })) }} />
+      <section className="country-page-head">
+        <div className="container">
+          <nav className="breadcrumbs" aria-label="Breadcrumb">
+            <Link href="/">Home</Link><span aria-hidden="true">/</span>
+            <Link href="/countries">Countries</Link><span aria-hidden="true">/</span>
+            <Link href={`/countries/${country.slug}`}>{country.name}</Link><span aria-hidden="true">/</span>
+            <Link href={`/countries/${country.slug}/${sectionSlug}`}>{sectionLabel}</Link><span aria-hidden="true">/</span>
+            <span aria-current="page">{place.name}</span>
+          </nav>
+          <p className="eyebrow">{country.name} · {placeTypeLabel(type)}{place.isCapital ? " · Capital" : ""}</p>
+          <h1>{place.name}</h1>
+          {place.summary ? <p className="country-page-head__lead">{place.summary}</p> : null}
+          <div className="chip-row" style={{ marginTop: "0.9rem" }}>
+            <Link className="chip" href={`/countries/${country.slug}`}>{country.name} overview</Link>
+            <Link className="chip" href={`/countries/${country.slug}/${sectionSlug}`}>All {sectionLabel.toLowerCase()}</Link>
+            {country.continentSlug ? <Link className="chip" href={`/countries?continent=${country.continentSlug}`}>{country.continent}</Link> : null}
+          </div>
+        </div>
+      </section>
+
+      <section className="section section--tight">
+        <div className="container country-layout">
+          <div className="country-main">
+            <div className="prose">
+              <h2>About {place.name}</h2>
+              {String(place.description || place.summary || "").split(/\n\s*\n/).filter(Boolean).map((p, i) => <p key={i}>{p}</p>)}
+              {!place.id ? (
+                <p>
+                  This page is generated from the recorded capital of {country.name}. More city-level facts are added only when
+                  an administrator records a sourced city entry.
+                </p>
+              ) : null}
+            </div>
+
+            {images.length ? (
+              <div className="country-block">
+                <SectionHead eyebrow="Photography" title={`${place.name} in pictures`} lead="Images placed on this record in the media library." />
+                <div className="media-grid">{images.map((m) => <CountryMediaCard key={m.slug} item={m} />)}</div>
+              </div>
+            ) : (
+              <div className="country-block empty-state">
+                <h3>No photographs placed on this record yet</h3>
+                <p>Images can be assigned to this place from the World Explorer dashboard. Nothing is borrowed from an unrelated country.</p>
+              </div>
+            )}
+
+            {gallery.data.length ? (
+              <div className="country-block">
+                <SectionHead eyebrow="Country gallery" title={`More photography from ${country.name}`} actionHref={`/countries/${country.slug}/gallery`} actionLabel="Open country gallery" />
+                <GalleryGrid items={gallery.data} />
+              </div>
+            ) : null}
+
+            {related.length ? (
+              <div className="country-block">
+                <SectionHead eyebrow="Nearby / related" title={`More ${sectionLabel.toLowerCase()} in ${country.name}`} />
+                <div className="place-grid">
+                  {related.map((p) => (
+                    <Link key={p.id} href={placeHref(country.slug, p.type, p.slug)} className="place-card">
+                      <span className="place-card__icon" aria-hidden="true"><MapPin size={20} /></span>
+                      <span className="place-card__body">
+                        <span className="card__meta">{placeTypeLabel(p.type)}</span>
+                        <strong>{p.name}</strong>
+                        <span className="place-card__summary">{p.summary || "Open this place for details."}</span>
+                        <span className="place-card__cta">Open place <ArrowRight size={15} aria-hidden="true" /></span>
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+          </div>
+
+          <div className="country-aside">
+            <CountryFactCard country={country} />
+            {mapPoints.length ? (
+              <div className="country-aside__map">
+                <h2 className="country-aside__title">Location</h2>
+                <MapSection points={mapPoints} height={300} />
+                <p className="country-aside__meta">
+                  {place.lat !== null ? `Coordinates recorded for this place: ${Number(place.lat).toFixed(2)}°, ${Number(place.lng).toFixed(2)}°.` : "This record has no coordinates; the map shows the country position from the country dataset."}
+                </p>
+              </div>
+            ) : null}
+            <div className="country-aside__card">
+              <h2 className="country-aside__title">Official tourism resources</h2>
+              {tourism.length ? (
+                <ul className="country-aside__links">
+                  {tourism.map((r) => (
+                    <li key={r.id}>
+                      <a href={r.url} target="_blank" rel="noopener noreferrer">{r.name} <ExternalLink size={13} aria-hidden="true" /></a>
+                      <small>{host(r.url)}</small>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p>Official tourism website not yet verified for {country.name}.</p>}
+            </div>
+            <p className="country-aside__meta">World Explorer is independent and is not affiliated with any tourism board listed here.</p>
+          </div>
+        </div>
+      </section>
+    </>
+  );
+}

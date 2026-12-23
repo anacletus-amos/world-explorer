@@ -8,8 +8,10 @@ import { ChevronLeft, ChevronRight, ExternalLink, X } from "lucide-react";
 export default function GalleryGrid({ items = [] }) {
   const [openIndex, setOpenIndex] = useState(null);
   const closeRef = useRef(null);
+  const dialogRef = useRef(null);
+  const triggerRef = useRef(null);
 
-  const close = useCallback(() => setOpenIndex(null), []);
+  const close = useCallback(() => { setOpenIndex(null); triggerRef.current?.focus(); }, []);
   const step = useCallback((dir) => {
     setOpenIndex((i) => (i === null ? i : ((i + dir) % items.length + items.length) % items.length));
   }, [items.length]);
@@ -23,6 +25,14 @@ export default function GalleryGrid({ items = [] }) {
       if (e.key === "Escape") close();
       if (e.key === "ArrowRight") step(1);
       if (e.key === "ArrowLeft") step(-1);
+      if (e.key === "Tab") {
+        const focusables = dialogRef.current?.querySelectorAll('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])');
+        if (!focusables?.length) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => {
@@ -42,7 +52,7 @@ export default function GalleryGrid({ items = [] }) {
             key={item.slug}
             type="button"
             className="gallery-item"
-            onClick={() => setOpenIndex(i)}
+            onClick={(e) => { triggerRef.current = e.currentTarget; setOpenIndex(i); }}
             aria-label={`View larger image: ${item.title}`}
           >
             <Image src={item.imageUrl} alt={item.altText || item.title} width={900} height={640} loading="lazy" sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw" />
@@ -52,7 +62,7 @@ export default function GalleryGrid({ items = [] }) {
       </div>
 
       {active ? (
-        <div className="lightbox" role="dialog" aria-modal="true" aria-label={active.title} onClick={close}>
+        <div ref={dialogRef} className="lightbox" role="dialog" aria-modal="true" aria-label={`Image viewer: ${active.title}`} onClick={close}>
           <button
             ref={closeRef}
             type="button"

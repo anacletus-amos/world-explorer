@@ -9,7 +9,15 @@ import { getStoryBySlug, listStories } from "@/lib/db/queries.js";
 import { HEROES, PHOTO, photoUrl } from "@/lib/images.js";
 import { siteUrl } from "@/lib/format.js";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 3600;
+
+export async function generateStaticParams() {
+  try {
+    return (await listStories({ limit: 100 })).data.map((s) => ({ slug: s.slug }));
+  } catch {
+    return [];
+  }
+}
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;

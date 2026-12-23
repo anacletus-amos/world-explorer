@@ -158,6 +158,8 @@ export function MediaEditor({ media, countries }) {
     title: media.title || "", altText: media.altText || "", imageUrl: media.imageUrl || "",
     sourceUrl: media.sourceUrl || "", photographer: media.photographer || "", license: media.license || "",
     attribution: media.attribution || "", countrySlug: media.countrySlug || "", category: media.category || "landscape",
+    destinationSlug: media.destinationSlug || "", citySlug: media.citySlug || "", displayOrder: media.displayOrder || 0,
+    isPublished: media.isPublished,
   });
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
@@ -221,7 +223,23 @@ export function MediaEditor({ media, countries }) {
           <label className="form-label" htmlFor={`m-attr-${media.id}`}>Attribution</label>
           <input id={`m-attr-${media.id}`} className="input" value={form.attribution} onChange={set("attribution")} maxLength={500} />
         </div>
+        <div className="field">
+          <label className="form-label" htmlFor={`m-dest-${media.id}`}>Destination slug (optional)</label>
+          <input id={`m-dest-${media.id}`} className="input" value={form.destinationSlug} onChange={set("destinationSlug")} maxLength={200} />
+        </div>
+        <div className="field">
+          <label className="form-label" htmlFor={`m-city-${media.id}`}>City slug (optional)</label>
+          <input id={`m-city-${media.id}`} className="input" value={form.citySlug} onChange={set("citySlug")} maxLength={200} />
+        </div>
+        <div className="field">
+          <label className="form-label" htmlFor={`m-order-${media.id}`}>Display order</label>
+          <input id={`m-order-${media.id}`} className="input" type="number" value={form.displayOrder} onChange={set("displayOrder")} />
+        </div>
       </div>
+      <label className="check-inline">
+        <input type="checkbox" checked={!!form.isPublished} onChange={(e) => setForm((f) => ({ ...f, isPublished: e.target.checked }))} />
+        Published (visible on public pages)
+      </label>
       {error ? <div className="alert alert--error" role="alert" style={{ margin: 0 }}>{error}</div> : null}
       {notice ? <div className="alert alert--ok" role="status" style={{ margin: 0 }}>{notice}</div> : null}
       <div><button className="btn btn--accent btn--sm" type="submit" disabled={busy}><Save size={15} aria-hidden="true" /> {busy ? "Saving…" : "Save image changes"}</button></div>
@@ -239,10 +257,16 @@ export function DeleteMediaButton({ media }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   async function onDelete() {
-    if (!window.confirm(`Delete “${media.title}” from the gallery and every country page? This cannot be undone.`)) return;
+    if (!window.confirm(`Delete “${media.title}” from the media library? This cannot be undone.`)) return;
     setBusy(true);
     try {
-      const res = await fetch(`/api/v1/admin/media?id=${media.id}`, { method: "DELETE" });
+      let res = await fetch(`/api/v1/admin/media?id=${media.id}`, { method: "DELETE" });
+      if (res.status === 409) {
+        const payload = await res.json().catch(() => ({}));
+        const message = payload?.error?.message || "This image is still in use.";
+        if (!window.confirm(`${message}\n\nDelete the image and all of its placements anyway?`)) return;
+        res = await fetch(`/api/v1/admin/media?id=${media.id}&force=1`, { method: "DELETE" });
+      }
       if (!res.ok) { window.alert("Delete failed. Please try again."); return; }
       router.refresh();
     } finally {
@@ -424,10 +448,15 @@ export function DeleteCountryButton({ country }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   async function onDelete() {
-    if (!window.confirm(`Delete “${country.name}” from the directory? Its page will return 404. This cannot be undone (re-seed can restore dataset records).`)) return;
+    if (!window.confirm(`Delete “${country.name}” from the directory? Its page will return 404. Media files are preserved but country-scoped content is removed. This cannot be undone (re-seed can restore dataset records).`)) return;
     setBusy(true);
     try {
-      const res = await fetch(`/api/v1/admin/countries?slug=${encodeURIComponent(country.slug)}`, { method: "DELETE" });
+      let res = await fetch(`/api/v1/admin/countries?slug=${encodeURIComponent(country.slug)}`, { method: "DELETE" });
+      if (res.status === 409) {
+        const payload = await res.json().catch(() => ({}));
+        if (!window.confirm(`${payload?.error?.message || "This country still has related records."}\n\nDelete it and its country-scoped records anyway?`)) return;
+        res = await fetch(`/api/v1/admin/countries?slug=${encodeURIComponent(country.slug)}&force=1`, { method: "DELETE" });
+      }
       if (!res.ok) { window.alert("Delete failed."); return; }
       router.refresh();
     } finally { setBusy(false); }

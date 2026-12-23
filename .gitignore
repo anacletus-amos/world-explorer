@@ -4,4 +4,7 @@ node_modules/
 .env
 data/*.db
 data/*.db-journal
+data/*.db.*
+data/uploads/
 *.log
+build-*.log

@@ -9,8 +9,6 @@ export const metadata = {
   description: "Search World Explorer countries, capitals, stories and photography.",
 };
 
-export const dynamic = "force-dynamic";
-
 export default async function SearchPage({ searchParams }) {
   const sp = await searchParams;
   const q = (sp.q || "").trim();

@@ -136,3 +136,68 @@ complete attribution records through the admin media workflow, (2) editorial pas
 country descriptions from sourced references, (3) Turso production database + env hardening, then a
 full responsive/accessibility QA pass on real devices.
 
+## 17. V2.1 improvement pass (2026-12-23)
+
+This pass preserved existing data, authentication and working features. A local Git checkpoint was
+created before changes (no push/deploy).
+
+**Performance**
+- Root cause of slow navigation: public pages were forced dynamic (`force-dynamic`) and were
+  re-rendered/re-queried on every request; "Compiling…" overlays are Next.js development-mode output.
+- Removed `force-dynamic` from public pages, added ISR (`revalidate = 3600`) and `generateStaticParams`
+  for country routes, and on-demand `revalidatePath("/", "layout")` after every admin mutation.
+- Production build now prerenders 337 pages (route table: SSG/ISR instead of dynamic). A 41-check
+  production smoke test passes; cached country pages return `x-nextjs-cache: HIT` on repeat visits.
+- The hero is now a server component (one image, no slider JS); MapLibre remains lazy-loaded.
+
+**Country architecture**
+- Added `/countries/[slug]/` sections: destinations, cities, culture, history, attractions, wildlife,
+  nature, food, gallery and travel guide, plus destination/city/attraction detail routes.
+- Shared cached country access (`React cache`), a consistent 11-section navigation with active state and
+  mobile scroll-into-view, breadcrumbs, JSON-LD breadcrumbs and unique metadata per section.
+- The capital always has a city page derived from recorded data; other places come from the `places`
+  table. Empty sections state honestly that sourced content has not been recorded yet.
+
+**Footer and tourism resources**
+- Added a `tourism_resources` table with verification status/date and source reference.
+- Verified 64 national tourism boards plus UN Tourism, UNESCO World Heritage Centre and IUCN; seeded
+  them into `/tourism-resources` and each country footer. Countries without a verified URL show an
+  explicit fallback. Global footer links are references, not endorsements.
+- A live check flagged `welcomenepal.com` redirecting to an unrelated domain; it was excluded.
+
+**Hero, visuals and readability**
+- Removed previous/next arrows, dots, playback controls and swipe handlers from heroes.
+- Darkened the muted/accent text tokens to meet WCAG AA contrast, strengthened hero overlays and text
+  shadows, added a glass map panel with a solid fallback, and kept motion reduced by media query.
+
+**Map**
+- Country selection panel (name, capital, continent, flag, link), jump-to-place select, scale control,
+  markers for recorded places, and an accessible location list that works without WebGL/JavaScript.
+
+**Database and CMS**
+- Versioned migrations recorded in `schema_migrations`, executed in write transactions after
+  pre-flight verification (existing DB backed up first).
+- New tables: `media_placements`, `places`, `country_sections`, `tourism_resources`, `site_settings`,
+  `roles`; new media/CMS fields and indexes.
+- Admin can manage placements (page route, section, role, order, global eligibility, publish state),
+  country content, places and tourism resources, with usage-aware image/country deletion, upload
+  signature validation, origin checks on mutations and audit logging.
+- Media is stored once and referenced by multiple placements; country galleries and the Global Gallery
+  read the same records.
+
+**Verification**
+- `npm test`: 13/13 passing (helpers, auth, DB layer, placements, galleries, tourism, validators, upload
+  sniffing, country deletion safety).
+- `npm run build`: success (Next.js 16.5.3, JavaScript only).
+- `npm run verify:routes` against `next start`: 41/41 routes pass.
+- `npm run audit:viewport`: no horizontal overflow at 360, 390, 768, 1024, 1366 or 1920px across six
+  representative pages (headless Chrome/CDP measurements).
+
+**Remaining limitations**
+- Country editorial sections remain empty until sourced content is entered; no facts are generated.
+- Tourism links cover the verified subset only.
+- Photographer/licence metadata for seeded images is still unrecorded.
+- Site settings are not yet exposed in the admin UI; archive/restore is not implemented (draft/unpublish is).
+- Login throttling is in-memory per process. In-repo Drizzle codegen remains a future option.
+
+

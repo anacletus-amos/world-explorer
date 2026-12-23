@@ -8,7 +8,7 @@ export const metadata = {
   description: "Short educational stories on geography, heritage, culture and food — written to make the next place you visit mean more.",
 };
 
-export const dynamic = "force-dynamic";
+export const revalidate = 3600;
 
 export default async function StoriesPage() {
   let stories = [];

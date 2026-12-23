@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Globe } from "lucide-react";
+import { ExternalLink, Globe } from "lucide-react";
 import { CONTINENTS } from "@/lib/continents.js";
 
 export default function Footer() {
@@ -44,6 +44,29 @@ export default function Footer() {
             </ul>
           </nav>
 
+          <nav aria-label="Travel resources">
+            <h3>Travel resources</h3>
+            <ul>
+              <li><Link href="/tourism-resources">Official tourism boards</Link></li>
+              <li>
+                <a href="https://www.unwto.org" target="_blank" rel="noopener noreferrer">
+                  UN Tourism <ExternalLink size={12} aria-hidden="true" />
+                </a>
+              </li>
+              <li>
+                <a href="https://whc.unesco.org" target="_blank" rel="noopener noreferrer">
+                  UNESCO World Heritage <ExternalLink size={12} aria-hidden="true" />
+                </a>
+              </li>
+              <li>
+                <a href="https://www.iucn.org" target="_blank" rel="noopener noreferrer">
+                  IUCN <ExternalLink size={12} aria-hidden="true" />
+                </a>
+              </li>
+              <li><Link href="/travel-guide">Travel Guide</Link></li>
+            </ul>
+          </nav>
+
           <nav aria-label="Continents">
             <h3>Continents</h3>
             <ul>
@@ -61,6 +84,7 @@ export default function Footer() {
             <Link href="/privacy">Privacy Policy</Link>
             <Link href="/terms">Terms of Use</Link>
             <Link href="/admin/login">Login</Link>
+            <a href="#main-content">Back to top</a>
           </span>
         </div>
       </div>
