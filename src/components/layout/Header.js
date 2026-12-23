@@ -38,16 +38,6 @@ export default function Header() {
 
   return (
     <header className="site-header">
-      <div className="topbar">
-        <div className="container topbar__inner">
-          <span className="topbar__tagline">Tourism · Geography · Culture · Heritage · Learning</span>
-          <nav className="topbar__links" aria-label="Utility">
-            <Link href="/travel-guide">Travel Guide</Link>
-            <Link href="/about">About</Link>
-          </nav>
-        </div>
-      </div>
-
       <div className="container header__inner">
         <Link href="/" className="brand" aria-label="World Explorer — home">
           <span className="brand__mark" aria-hidden="true"><Globe size={24} /></span>
@@ -73,10 +63,10 @@ export default function Header() {
                 Explore <ChevronDown size={15} aria-hidden="true" />
               </button>
               <div id="explore-menu" className={`nav-dropdown${exploreOpen ? " is-open" : ""}`}>
-                <Link href="/explore">Explore the world <small>Continents, map & highlights</small></Link>
-                <Link href="/countries">All countries <small>Browse the full directory</small></Link>
+                <Link href="/explore" onClick={() => setExploreOpen(false)}>Explore the world <small>Continents, map & highlights</small></Link>
+                <Link href="/countries" onClick={() => setExploreOpen(false)}>All countries <small>Browse the full directory</small></Link>
                 {CONTINENTS.map((c) => (
-                  <Link key={c.slug} href={`/countries?continent=${c.slug}`}>{c.name} <small>Countries on World Explorer</small></Link>
+                  <Link key={c.slug} href={`/countries?continent=${c.slug}`} onClick={() => setExploreOpen(false)}>{c.name} <small>Countries on World Explorer</small></Link>
                 ))}
               </div>
             </li>

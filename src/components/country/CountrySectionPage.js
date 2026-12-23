@@ -13,8 +13,9 @@ import {
   listCountrySections, listPlaces, listCountrySectionMedia, listGalleryMedia,
   listRelatedCountries, listCountryStories, listTourismResources,
 } from "@/lib/db/queries.js";
-import { COUNTRY_SECTIONS, countrySection, placeHref, placeTypeLabel } from "@/lib/country-sections.js";
-import { MEDIA_CATEGORIES } from "@/lib/images.js";
+import { COUNTRY_SECTIONS, countrySection, countrySectionHeroLead, countrySectionHeroTitle, placeHref, placeTypeLabel } from "@/lib/country-sections.js";
+import PageHero from "@/components/hero/PageHero.js";
+import { MEDIA_CATEGORIES, countryHeroImage, heroCaption } from "@/lib/images.js";
 import { slugify } from "@/lib/format.js";
 import { breadcrumbJsonLd } from "@/lib/seo.js";
 
@@ -109,19 +110,44 @@ export default async function CountrySectionPage({ countrySlug, section: section
           ])),
         }}
       />
-      <section className="country-page-head">
-        <div className="container">
-          <nav className="breadcrumbs" aria-label="Breadcrumb">
-            <Link href="/">Home</Link><span aria-hidden="true">/</span>
-            <Link href="/countries">Countries</Link><span aria-hidden="true">/</span>
-            <Link href={`/countries/${country.slug}`}>{country.name}</Link><span aria-hidden="true">/</span>
-            <span aria-current="page">{section.label}</span>
-          </nav>
-          <p className="eyebrow">{country.name} · {country.continent}</p>
-          <h1>{section.title}</h1>
-          <p className="country-page-head__lead">{section.intro}</p>
-        </div>
-      </section>
+      {(() => {
+        // Section hero photo: first image placed in this section, else this
+        // country's assigned hero photo, else the identity gradient + flag.
+        const sectionPhoto = media[0] || gallery?.data?.[0] || null;
+        const fallbackPhoto = countryHeroImage(country);
+        const hero = sectionPhoto
+          ? { imageUrl: sectionPhoto.imageUrl, imageAlt: sectionPhoto.altText || sectionPhoto.title, caption: heroCaption(sectionPhoto) }
+          : fallbackPhoto
+            ? { imageUrl: fallbackPhoto.imageUrl, imageAlt: fallbackPhoto.altText, caption: heroCaption(fallbackPhoto) }
+            : { imageUrl: null, imageAlt: "", caption: null };
+        const slideSource = media.length ? media : (gallery?.data || []);
+        const heroSlides = slideSource.slice(0, 4).map((m) => ({
+          imageUrl: m.imageUrl, imageAlt: m.altText || m.title, caption: heroCaption(m),
+        }));
+        if (fallbackPhoto && !heroSlides.some((s) => s.imageUrl === fallbackPhoto.imageUrl)) {
+          heroSlides.push({ imageUrl: fallbackPhoto.imageUrl, imageAlt: fallbackPhoto.altText, caption: heroCaption(fallbackPhoto) });
+        }
+        return (
+          <PageHero
+            eyebrow={`${country.name} · ${country.continent}`}
+            title={countrySectionHeroTitle(sectionSlug, country.name)}
+            lead={countrySectionHeroLead(country, sectionSlug)}
+            imageUrl={hero.imageUrl}
+            imageAlt={hero.imageAlt}
+            caption={hero.caption}
+            slides={heroSlides.length > 1 ? heroSlides.slice(0, 4) : []}
+            flagUrl={country.flagPng}
+            compact
+          >
+            <nav className="breadcrumbs breadcrumbs--on-hero" aria-label="Breadcrumb">
+              <Link href="/">Home</Link><span aria-hidden="true">/</span>
+              <Link href="/countries">Countries</Link><span aria-hidden="true">/</span>
+              <Link href={`/countries/${country.slug}`}>{country.name}</Link><span aria-hidden="true">/</span>
+              <span aria-current="page">{section.label}</span>
+            </nav>
+          </PageHero>
+        );
+      })()}
 
       <section className="section section--tight">
         <div className="container country-layout">

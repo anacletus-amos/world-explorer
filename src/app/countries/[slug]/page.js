@@ -3,13 +3,15 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight, Camera, ExternalLink } from "lucide-react";
 import HeroSlideshow from "@/components/hero/HeroSlideshow.js";
+import RecentlyExplored from "@/components/country/RecentlyExplored.js";
 import Carousel from "@/components/carousel/Carousel.js";
 import MapSection from "@/components/map/MapSection.js";
 import CountrySectionLinks from "@/components/country/CountrySectionLinks.js";
 import { CountryCard, SectionHead } from "@/components/cards/Cards.js";
 import { getCountryCached } from "@/lib/country-data.js";
 import { listRelatedCountries, listCountrySectionMedia, listGalleryMedia, listAllCountrySlugs } from "@/lib/db/queries.js";
-import { CONTINENT_IMAGES, HEROES, PHOTO, photoUrl } from "@/lib/images.js";
+import { countryHeroImage, heroCaption } from "@/lib/images.js";
+import { countryOverviewHero } from "@/lib/country-sections.js";
 import { formatArea, formatNumber, siteUrl } from "@/lib/format.js";
 
 export const revalidate = 3600;
@@ -32,7 +34,7 @@ export async function generateMetadata({ params }) {
   let country = null;
   try { country = await getCountryCached(slug); } catch { country = null; }
   if (!country) return { title: "Country not found" };
-  const title = `${country.name} — Geography, Culture & Travel`;
+  const title = `Explore ${country.name}`;
   const description = country.description || `Explore ${country.name}: capital ${country.capital || "—"}, geography, language, currency and travel context.`;
   return {
     title,
@@ -43,7 +45,9 @@ export async function generateMetadata({ params }) {
       description,
       type: "website",
       url: `${siteUrl()}/countries/${country.slug}`,
-      images: country.flagPng ? [{ url: country.flagPng, alt: `Flag of ${country.name}` }] : undefined,
+      images: country.heroImage
+        ? [{ url: country.heroImage, alt: country.heroAlt || country.name }]
+        : country.flagPng ? [{ url: country.flagPng, alt: `Flag of ${country.name}` }] : undefined,
     },
   };
 }
@@ -75,13 +79,21 @@ export default async function CountryDetailPage({ params }) {
   }
   if (!country) notFound();
 
-  const continentImage = CONTINENT_IMAGES[country.continentSlug];
-  const slides = [
-    ...(continentImage ? [{ id: continentImage.id, caption: `${country.continent} landscape`, alt: continentImage.alt }] : []),
-    { id: PHOTO.mountainValley, caption: "High places", alt: "Mountain valley landscape" },
-    { id: PHOTO.coastline, caption: "Coastlines", alt: "Coastal landscape" },
-    ...HEROES.countries.slice(0, 1).map((s) => s),
-  ].slice(0, 4);
+  // Hero photography is ONLY media assigned to this country (database or the
+  // small verified set). No continent/generic stand-in is ever labelled as
+  // this country; when nothing is assigned, PageHero shows the identity
+  // gradient + flag instead of misleading photography.
+  const heroPhoto = countryHeroImage(country);
+  const overview = countryOverviewHero(country);
+  // Hero crossfade: this country's assigned hero photo, then its other
+  // assigned gallery photography (all country_slug-scoped in the database).
+  const heroSlides = [];
+  if (heroPhoto) heroSlides.push({ imageUrl: heroPhoto.imageUrl, imageAlt: heroPhoto.altText || "", caption: heroCaption(heroPhoto) });
+  for (const m of gallery) {
+    if (heroSlides.length >= 4) break;
+    if (heroSlides.some((s) => s.imageUrl === m.imageUrl)) continue;
+    heroSlides.push({ imageUrl: m.imageUrl, imageAlt: m.altText || m.title, caption: heroCaption(m) });
+  }
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -98,12 +110,16 @@ export default async function CountryDetailPage({ params }) {
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       <HeroSlideshow
-        slides={slides}
+        imageUrl={heroPhoto?.imageUrl || null}
+        imageAlt={heroPhoto?.altText || ""}
+        caption={heroCaption(heroPhoto)}
+        heroSlides={heroSlides.length > 1 ? heroSlides : null}
         eyebrow={`${country.continent}${country.subregion ? ` · ${country.subregion}` : ""}`}
-        title={country.name}
-        lead={country.description || `${country.name} on World Explorer.`}
-        primaryCta={{ href: "#country-map", label: "See on the map" }}
-        secondaryCta={{ href: "/countries", label: "All countries" }}
+        title={overview.title}
+        lead={overview.lead}
+        flagUrl={country.flagPng}
+        primaryCta={{ href: `/countries/${country.slug}/destinations`, label: "Explore destinations" }}
+        secondaryCta={{ href: `/countries/${country.slug}/gallery`, label: "View gallery" }}
         compact
       />
 
@@ -128,6 +144,7 @@ export default async function CountryDetailPage({ params }) {
           </dl>
 
           <CountrySectionLinks countrySlug={country.slug} countryName={country.name} />
+          <RecentlyExplored countrySlug={country.slug} countryName={country.name} />
 
           <div className="split" style={{ marginTop: "2.6rem", alignItems: "start" }}>
             <div className="prose">

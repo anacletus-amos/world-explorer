@@ -7,6 +7,21 @@ function likeContains(value) {
 }
 const LIKE_ESCAPE = " ESCAPE '\\'";
 
+/**
+ * A country's hero/card photograph comes ONLY from media explicitly assigned
+ * to that country in the database (country_slug match, never a continent
+ * stand-in). Hero-role placements win, then country_hero, then display order.
+ * Returns null when no verified photo is assigned — the UI then shows an
+ * honest placeholder instead of another country's photography.
+ */
+function heroSubquery(column) {
+  return `(SELECT m.${column} FROM media m LEFT JOIN media_placements p ON p.media_id = m.id
+    WHERE m.country_slug = countries.slug AND m.category <> 'flag' AND m.is_published = 1
+    GROUP BY m.id
+    ORDER BY MIN(CASE WHEN p.image_role = 'hero' THEN 0 WHEN p.placement_location = 'country_hero' THEN 1 ELSE 2 END) ASC, m.display_order ASC, m.id DESC LIMIT 1)`;
+}
+const COUNTRY_SELECT = `SELECT countries.*, ${heroSubquery("image_url")} AS hero_image, ${heroSubquery("title")} AS hero_title, ${heroSubquery("alt_text")} AS hero_alt, ${heroSubquery("photographer")} AS hero_photographer, ${heroSubquery("license")} AS hero_license, ${heroSubquery("source_url")} AS hero_source_url FROM countries`;
+
 function countryRow(row) {
   if (!row) return null;
   return {
@@ -35,6 +50,12 @@ function countryRow(row) {
     tags: parseJson(row.tags, []),
     description: row.description || "",
     isPublished: Number(row.is_published) === 1,
+    heroImage: row.hero_image || null,
+    heroTitle: row.hero_title || null,
+    heroAlt: row.hero_alt || row.hero_title || null,
+    heroPhotographer: row.hero_photographer || null,
+    heroLicense: row.hero_license || null,
+    heroSourceUrl: row.hero_source_url || null,
   };
 }
 
@@ -100,7 +121,7 @@ export async function listCountries({ q = "", continent = "", tag = "", page = 1
   const total = Number(countRes.rows[0]?.n || 0);
   const offset = (page - 1) * limit;
   const res = await db.execute({
-    sql: `SELECT * FROM countries ${whereSql} ORDER BY ${SORTS[sort] || SORTS.name} LIMIT ? OFFSET ?`,
+    sql: `${COUNTRY_SELECT} ${whereSql} ORDER BY ${SORTS[sort] || SORTS.name} LIMIT ? OFFSET ?`,
     args: [...args, limit, offset],
   });
   return {
@@ -111,13 +132,13 @@ export async function listCountries({ q = "", continent = "", tag = "", page = 1
 
 export async function getCountryBySlug(slug) {
   const db = await ensureSchema();
-  const res = await db.execute({ sql: "SELECT * FROM countries WHERE slug = ? AND is_published = 1", args: [slug] });
+  const res = await db.execute({ sql: `${COUNTRY_SELECT} WHERE countries.slug = ? AND countries.is_published = 1`, args: [slug] });
   return countryRow(res.rows[0]);
 }
 
 export async function getCountryForAdmin(slug) {
   const db = await ensureSchema();
-  const res = await db.execute({ sql: "SELECT * FROM countries WHERE slug = ?", args: [slug] });
+  const res = await db.execute({ sql: `${COUNTRY_SELECT} WHERE countries.slug = ?`, args: [slug] });
   return countryRow(res.rows[0]);
 }
 
@@ -167,7 +188,7 @@ export async function listRelatedCountries(country, limit = 6) {
   if (!country) return [];
   const db = await ensureSchema();
   const res = await db.execute({
-    sql: "SELECT * FROM countries WHERE is_published = 1 AND continent_slug = ? AND slug != ? ORDER BY population IS NULL, population DESC LIMIT ?",
+    sql: `${COUNTRY_SELECT} WHERE countries.is_published = 1 AND countries.continent_slug = ? AND countries.slug != ? ORDER BY countries.population IS NULL, countries.population DESC LIMIT ?`,
     args: [country.continentSlug, country.slug, limit],
   });
   return res.rows.map(countryRow);
@@ -222,7 +243,7 @@ export async function searchAll(q, { countryLimit = 24 } = {}) {
   const db = await ensureSchema();
   const pattern = likeContains(q);
   const countriesRes = await db.execute({
-    sql: `SELECT * FROM countries WHERE is_published = 1 AND (name LIKE ?${LIKE_ESCAPE} OR official_name LIKE ?${LIKE_ESCAPE} OR capital LIKE ?${LIKE_ESCAPE} OR subregion LIKE ?${LIKE_ESCAPE}) ORDER BY name COLLATE NOCASE ASC LIMIT ?`,
+    sql: `${COUNTRY_SELECT} WHERE countries.is_published = 1 AND (countries.name LIKE ?${LIKE_ESCAPE} OR countries.official_name LIKE ?${LIKE_ESCAPE} OR countries.capital LIKE ?${LIKE_ESCAPE} OR countries.subregion LIKE ?${LIKE_ESCAPE}) ORDER BY countries.name COLLATE NOCASE ASC LIMIT ?`,
     args: [pattern, pattern, pattern, pattern, countryLimit],
   });
   const storiesRes = await db.execute({

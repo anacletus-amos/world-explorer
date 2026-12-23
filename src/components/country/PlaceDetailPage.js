@@ -11,6 +11,8 @@ import {
   listTourismResources,
 } from "@/lib/db/queries.js";
 import { placeHref, placeTypeLabel } from "@/lib/country-sections.js";
+import PageHero from "@/components/hero/PageHero.js";
+import { countryHeroImage, heroCaption } from "@/lib/images.js";
 import { slugify } from "@/lib/format.js";
 import { breadcrumbJsonLd, placeJsonLd } from "@/lib/seo.js";
 
@@ -81,25 +83,45 @@ export default async function PlaceDetailPage({ countrySlug, type, slug }) {
         }}
       />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(placeJsonLd({ place, country, type })) }} />
-      <section className="country-page-head">
-        <div className="container">
-          <nav className="breadcrumbs" aria-label="Breadcrumb">
-            <Link href="/">Home</Link><span aria-hidden="true">/</span>
-            <Link href="/countries">Countries</Link><span aria-hidden="true">/</span>
-            <Link href={`/countries/${country.slug}`}>{country.name}</Link><span aria-hidden="true">/</span>
-            <Link href={`/countries/${country.slug}/${sectionSlug}`}>{sectionLabel}</Link><span aria-hidden="true">/</span>
-            <span aria-current="page">{place.name}</span>
-          </nav>
-          <p className="eyebrow">{country.name} · {placeTypeLabel(type)}{place.isCapital ? " · Capital" : ""}</p>
-          <h1>{place.name}</h1>
-          {place.summary ? <p className="country-page-head__lead">{place.summary}</p> : null}
-          <div className="chip-row" style={{ marginTop: "0.9rem" }}>
-            <Link className="chip" href={`/countries/${country.slug}`}>{country.name} overview</Link>
-            <Link className="chip" href={`/countries/${country.slug}/${sectionSlug}`}>All {sectionLabel.toLowerCase()}</Link>
-            {country.continentSlug ? <Link className="chip" href={`/countries?continent=${country.continentSlug}`}>{country.continent}</Link> : null}
-          </div>
-        </div>
-      </section>
+      {(() => {
+        const placePhoto = images[0] || null;
+        const fallbackPhoto = countryHeroImage(country);
+        const hero = placePhoto
+          ? { imageUrl: placePhoto.imageUrl, imageAlt: placePhoto.altText || placePhoto.title, caption: heroCaption(placePhoto) }
+          : fallbackPhoto
+            ? { imageUrl: fallbackPhoto.imageUrl, imageAlt: fallbackPhoto.altText, caption: heroCaption(fallbackPhoto) }
+            : { imageUrl: null, imageAlt: "", caption: null };
+        const verb = type === "attraction" ? "Explore" : "Discover";
+        const heroSlides = images.slice(0, 4).map((m) => ({
+          imageUrl: m.imageUrl, imageAlt: m.altText || m.title, caption: heroCaption(m),
+        }));
+        if (fallbackPhoto && !heroSlides.some((s) => s.imageUrl === fallbackPhoto.imageUrl) && heroSlides.length < 4) {
+          heroSlides.push({ imageUrl: fallbackPhoto.imageUrl, imageAlt: fallbackPhoto.altText, caption: heroCaption(fallbackPhoto) });
+        }
+        return (
+          <PageHero
+            eyebrow={`${country.name} · ${placeTypeLabel(type)}${place.isCapital ? " · Capital" : ""}`}
+            title={`${verb} ${place.name}`}
+            lead={place.summary || `A ${placeTypeLabel(type).toLowerCase()} recorded in ${country.name}.`}
+            imageUrl={hero.imageUrl}
+            imageAlt={hero.imageAlt}
+            caption={hero.caption}
+            slides={heroSlides.length > 1 ? heroSlides : []}
+            flagUrl={country.flagPng}
+            primaryCta={{ href: `/countries/${country.slug}/${sectionSlug}`, label: `All ${sectionLabel.toLowerCase()}` }}
+            secondaryCta={{ href: `/countries/${country.slug}`, label: `${country.name} overview` }}
+            compact
+          >
+            <nav className="breadcrumbs breadcrumbs--on-hero" aria-label="Breadcrumb">
+              <Link href="/">Home</Link><span aria-hidden="true">/</span>
+              <Link href="/countries">Countries</Link><span aria-hidden="true">/</span>
+              <Link href={`/countries/${country.slug}`}>{country.name}</Link><span aria-hidden="true">/</span>
+              <Link href={`/countries/${country.slug}/${sectionSlug}`}>{sectionLabel}</Link><span aria-hidden="true">/</span>
+              <span aria-current="page">{place.name}</span>
+            </nav>
+          </PageHero>
+        );
+      })()}
 
       <section className="section section--tight">
         <div className="container country-layout">

@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Globe } from "lucide-react";
-import { CONTINENT_IMAGES, photoUrl } from "@/lib/images.js";
+import { CONTINENT_IMAGES, countryHeroImage, photoUrl } from "@/lib/images.js";
 import { continentName } from "@/lib/continents.js";
 
 export function SectionHead({ eyebrow, title, lead, actionHref, actionLabel }) {
@@ -22,18 +22,20 @@ export function SectionHead({ eyebrow, title, lead, actionHref, actionLabel }) {
 }
 
 export function CountryCard({ country }) {
-  const continentImage = CONTINENT_IMAGES[country.continentSlug];
-  // Cards never use flag imagery — a landscape photo, or an honest placeholder.
-  // Flags display only on the country's own page.
-  const mainSrc = continentImage ? photoUrl(continentImage.id, 900) : null;
-  const mainAlt = continentImage ? `Landscape representing ${country.continent}` : "";
+  // Only photography assigned to THIS country (database / verified set) may
+  // appear on its card. Countries without an assigned photo get a designed
+  // identity placeholder — never another country's or continent's photo.
+  const hero = countryHeroImage(country);
   return (
     <Link href={`/countries/${country.slug}`} className="card" aria-label={`Explore ${country.name}`}>
       <div className="card__media">
-        {mainSrc ? (
-          <Image src={mainSrc} alt={mainAlt} fill sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw" />
+        {hero ? (
+          <Image src={hero.imageUrl} alt={hero.altText || hero.title || `${country.name} photograph`} fill sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw" />
         ) : (
-          <span className="card__media-fallback" aria-hidden="true"><Globe size={40} strokeWidth={1.25} /></span>
+          <span className="card__media-placeholder" aria-hidden="true">
+            <span className="card__placeholder-monogram">{country.name.trim().charAt(0) || "?"}</span>
+            <span className="card__placeholder-note">Signature photography in curation</span>
+          </span>
         )}
         <span className="card__badge">{country.independent ? "Sovereign state" : "Territory"}</span>
       </div>

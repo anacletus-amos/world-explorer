@@ -63,7 +63,6 @@ export default function Footer() {
                   IUCN <ExternalLink size={12} aria-hidden="true" />
                 </a>
               </li>
-              <li><Link href="/travel-guide">Travel Guide</Link></li>
             </ul>
           </nav>
 

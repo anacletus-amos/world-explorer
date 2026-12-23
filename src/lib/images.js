@@ -1,3 +1,5 @@
+import { COUNTRY_ATTRACTION_PHOTOS } from "./country-attractions-data.js";
+
 /**
  * Curated remote photography (Unsplash CDN).
  *
@@ -50,6 +52,8 @@ export const PHOTO = {
   photo147690: "photo-1476900543704-4312b78632f8",
   cityMapper: "photo-1513639776629-7b61b0ac49cb",
   tajAlternate: "photo-1564507592333-c60657eea523",
+  // Verified live (HTTP 200) signature-landmark photography.
+  himalayaNepal: "photo-1544735716-392fe2489ffa",
 };
 
 export function photoUrl(id, w = 1600) {
@@ -126,6 +130,62 @@ export const CONTINENT_IMAGES = {
 };
 
 export const MEDIA_CATEGORIES = ["landscape", "city", "heritage", "nature", "wildlife", "food", "coast", "culture", "flag"];
+
+/**
+ * Curated photographs whose subject is unambiguous from the image itself
+ * (Eiffel Tower street scene = Paris; pagoda street = Kyoto). Used only as a
+ * fallback when the database has no photo assigned to the country yet;
+ * administrators can replace both in the media library. Every other country
+ * shows an honest placeholder — never a neighbouring country's photograph.
+ */
+export const COUNTRY_VERIFIED_PHOTOS = {
+  france: { id: PHOTO.parisStreets, title: "Street view toward the Eiffel Tower, Paris", alt: "Eiffel Tower seen from a Paris street", category: "city" },
+  japan: { id: PHOTO.kyotoStreet, title: "Traditional street in Kyoto", alt: "Pagoda street in Kyoto at dusk", category: "city" },
+  nepal: { id: PHOTO.himalayaNepal, title: "Himalaya high country, Nepal", alt: "Snow-capped Himalayan peaks in Nepal", category: "nature" },
+  // Verified Wikimedia Commons signature-landmark photographs (with recorded
+  // artist/license/source per record). See country-attractions-data.js.
+  ...COUNTRY_ATTRACTION_PHOTOS,
+};
+
+export function countryVerifiedPhoto(slug) {
+  const entry = COUNTRY_VERIFIED_PHOTOS[slug];
+  if (!entry) return null;
+  return {
+    imageUrl: entry.imageUrl || (entry.id ? photoUrl(entry.id, 1600) : null),
+    title: entry.title,
+    altText: entry.alt,
+    category: entry.category || "landscape",
+    sourceUrl: entry.sourceUrl || null,
+    photographer: entry.photographer || null,
+    license: entry.license || null,
+  };
+}
+
+/**
+ * The single source of truth for a country's hero/card photograph:
+ * 1. media assigned to the country in the database (`heroImage`),
+ * 2. a curated verified photograph (COUNTRY_VERIFIED_PHOTOS),
+ * 3. null — callers must show an honest placeholder, never another
+ *    country's or a continent's photograph labelled as this country.
+ */
+export function countryHeroImage(country) {
+  if (!country) return null;
+  if (country.heroImage) return {
+    imageUrl: country.heroImage,
+    title: country.heroTitle || "",
+    altText: country.heroAlt || country.heroTitle || "",
+    photographer: country.heroPhotographer || null,
+    license: country.heroLicense || null,
+    sourceUrl: country.heroSourceUrl || null,
+  };
+  return countryVerifiedPhoto(country.slug);
+}
+
+/** Hero caption with recorded credit appended only when a credit exists. */
+export function heroCaption(photo) {
+  if (!photo || !photo.title) return null;
+  return photo.photographer ? `${photo.title} — photo: ${photo.photographer}` : photo.title;
+}
 
 /** Flag image URL for a country (FlagCDN, verified free CDN). */
 export function flagUrl(cca2, w = 640) {

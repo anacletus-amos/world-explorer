@@ -17,7 +17,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { upsertContinent, upsertCountry, upsertMedia, upsertStory, getStats, uniqueSlug } from "../src/lib/db/queries.js";
 import { CONTINENTS, mapContinent, continentName } from "../src/lib/continents.js";
-import { PHOTO, photoUrl, flagUrl } from "../src/lib/images.js";
+import { PHOTO, photoUrl, flagUrl, COUNTRY_VERIFIED_PHOTOS, countryVerifiedPhoto } from "../src/lib/images.js";
 import { STORIES } from "../src/lib/stories-data.js";
 
 const COUNTRIES_URL = "https://raw.githubusercontent.com/mledoze/countries/master/dist/countries.json";
@@ -61,6 +61,8 @@ const LANDSCAPE_MEDIA = [
   { slug: "marble-monument", title: "Marble monument", altText: "White marble monument reflected in water", imageId: PHOTO.tajMahal, category: "heritage", countryCca3: "IND" },
   { slug: "great-wall-line", title: "A wall along the ridgeline", altText: "Long wall following a mountain ridge", imageId: PHOTO.greatWall, category: "heritage", countryCca3: "CHN" },
   { slug: "pyramids-desert", title: "Pyramids in desert light", altText: "Pyramids under desert sky", imageId: PHOTO.pyramids, category: "heritage", countryCca3: "EGY" },
+  { slug: "paris-eiffel-street", title: "Street view toward the Eiffel Tower, Paris", altText: "Eiffel Tower seen from a Paris street", imageId: PHOTO.parisStreets, category: "city", countryCca3: "FRA" },
+  { slug: "kyoto-pagoda-street", title: "Traditional street in Kyoto", altText: "Pagoda street in Kyoto at dusk", imageId: PHOTO.kyotoStreet, category: "city", countryCca3: "JPN" },
 ];
 
 async function fetchJson(url, label) {
@@ -225,6 +227,27 @@ async function main() {
     flagMedia += 1;
   }
   console.log(`Seeded ${LANDSCAPE_MEDIA.length} landscape/cultural media + ${flagMedia} flag media.`);
+
+  console.log("Seeding signature-attraction photographs per country…");
+  let attractionMedia = 0;
+  for (const slug of Object.keys(COUNTRY_VERIFIED_PHOTOS)) {
+    const photo = countryVerifiedPhoto(slug);
+    if (!photo?.imageUrl) continue;
+    await upsertMedia({
+      slug: `attraction-${slug}`,
+      title: photo.title,
+      altText: photo.altText || photo.title,
+      imageUrl: photo.imageUrl,
+      sourceUrl: photo.sourceUrl || null,
+      photographer: photo.photographer || null,
+      license: photo.license || null,
+      attribution: photo.license ? `${photo.photographer || "Unknown artist"} — ${photo.license}` : null,
+      countrySlug: slug,
+      category: photo.category || "heritage",
+    });
+    attractionMedia += 1;
+  }
+  console.log(`Seeded ${attractionMedia} signature-attraction photographs.`);
 
   console.log("Seeding stories…");
   for (const s of STORIES) await upsertStory(s);

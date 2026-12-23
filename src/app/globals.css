@@ -8,7 +8,7 @@
   --sand: #ece3d3;
   --ink: #12262e;
   --ink-2: #33505c;
-  --muted: #516570;
+  --muted: #3f555f;
   --line: #ddd2bd;
   --sea: #0e3d4a;
   --sea-2: #14666b;
@@ -631,4 +631,77 @@ details.admin-edit summary { cursor: pointer; font-weight: 650; color: var(--sea
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
   .marquee__track { animation: none; flex-wrap: wrap; width: auto; }
   .hero__slide { transition: none; }
+  .typing-line__cursor { animation: none !important; opacity: 0; }
+}
+
+/* ---------- Identity heroes, typing line & visibility pass (2026) ---------- */
+/* No verified photograph for this exact page: designed identity gradient.
+   Deliberately NOT a borrowed landscape — the flag carries country identity. */
+.hero--noimage { background: radial-gradient(1100px 520px at 85% -10%, #2a7f8c 0%, transparent 55%), linear-gradient(135deg, #0e3d4a 0%, #14666b 58%, #0a2a33 100%); }
+.hero__content-wrap { display: flex; align-items: flex-end; justify-content: space-between; gap: 2rem; }
+.hero__flag { flex: 0 0 auto; padding-bottom: clamp(3.2rem, 7vh, 5rem); }
+.hero__flag img { border-radius: 10px; border: 2px solid rgba(255, 255, 255, 0.8); box-shadow: var(--shadow-lg); background: #fff; }
+.breadcrumbs--on-hero { color: #d7e5e0; }
+.breadcrumbs--on-hero a { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+.breadcrumbs--on-hero span[aria-hidden] { color: rgba(255, 255, 255, 0.55); }
+.breadcrumbs--on-hero span[aria-current] { color: #f7de9a; font-weight: 650; }
+
+/* Typing line (home/search promotional only; headings are always static) */
+.typing-line { font-family: var(--serif); font-style: italic; font-size: clamp(1.15rem, 2.4vw, 1.55rem); color: #f7de9a; min-height: 1.7em; margin: 0 0 1.4rem; }
+.typing-line__cursor { display: inline-block; width: 3px; height: 1em; margin-left: 5px; background: #f3d68a; vertical-align: -0.12em; animation: typing-blink 1.05s steps(1) infinite; }
+@keyframes typing-blink { 50% { opacity: 0; } }
+
+/* Outlined hero button over photography: guaranteed dark backing + white edge */
+.hero .btn--outline { background: rgba(10, 26, 34, 0.45); border-color: #fff; color: #fff; backdrop-filter: blur(6px); }
+.hero .btn--outline:hover { background: rgba(10, 26, 34, 0.68); }
+
+/* Honest country-card placeholder (no verified photo assigned yet) */
+.card__media-placeholder {
+  position: absolute; inset: 0; display: grid; place-items: center; align-content: center; gap: 0.65rem;
+  background: linear-gradient(135deg, #0e3d4a 0%, #14666b 55%, #7c4a21 115%); color: #fff; text-align: center; padding: 1rem;
+}
+.card__placeholder-monogram { font-family: var(--serif); font-size: 3.4rem; line-height: 1; color: rgba(255, 255, 255, 0.92); text-shadow: 0 2px 18px rgba(8, 20, 26, 0.45); }
+.card__placeholder-note { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: #eef4f2; background: rgba(10, 26, 34, 0.5); border-radius: 999px; padding: 0.3rem 0.8rem; }
+
+/* Recently explored (localStorage only, see RecentlyExplored.js) */
+.recently-explored { margin-top: 2.2rem; }
+
+/* Visibility: secondary text and low-contrast surfaces (WCAG 2.2 AA target) */
+.place-card__summary, .country-aside__meta, .results-meta, .muted-note, .official__note, .media-card__body p { color: var(--ink-2); }
+.btn--ghost { border-color: #9c8f6f; background: rgba(255, 253, 248, 0.65); }
+.chip { border: 1px solid #cfc2a4; }
+.input, .select, .textarea { border-color: #b3a888; }
+.footer-bottom { color: #b9cdc6; }
+.footer-brand p { color: #c6d4d0; }
+.fact dt { color: var(--ink-2); }
+
+@media (max-width: 640px) {
+  .hero__flag { display: none; }
+  .hero h1 { font-size: clamp(2rem, 9.5vw, 2.6rem); }
+}
+
+/* ---------- Small-screen pass: heroes must not swallow the viewport ---------- */
+@media (max-width: 640px) {
+  .hero, .hero--compact { min-height: 0; }
+  .hero__content { padding-block: 3rem 2.2rem; }
+  .hero__lead { font-size: 1rem; }
+  .typing-line { font-size: 1.08rem; margin-bottom: 1.1rem; }
+  .hero__caption { max-width: 100%; }
+  .section { padding-block: 2.3rem; }
+  .section--tight { padding-block: 1.6rem; }
+  .section-head { margin-bottom: 1.4rem; }
+  .section-head h2 { font-size: 1.65rem; }
+  .header__inner { padding-block: 0.65rem; }
+  .card__body { padding: 1rem 1.05rem 1.15rem; }
+  .fact { padding: 0.85rem 0.95rem; }
+  .footer-grid { padding-block: 2.3rem 1.5rem; }
+  .search-panel { padding: 1.1rem; }
+  .country-nav__link { display: inline-flex; align-items: center; min-height: 44px; }
+  .prose h2 { font-size: 1.45rem; }
+}
+@media (max-width: 480px) {
+  .hero__ctas { flex-direction: column; align-items: stretch; }
+  .hero__ctas .btn { width: 100%; }
+  .brand__name { font-size: 1.02rem; }
+  .eyebrow { letter-spacing: 0.12em; }
 }

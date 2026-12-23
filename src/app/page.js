@@ -36,8 +36,14 @@ export default async function HomePage() {
       <HeroSlideshow
         slides={HEROES.home}
         eyebrow="World Explorer"
-        title="The world is waiting to be understood, not just visited."
-        lead="Explore 250 places across seven continents — their landscapes, cultures, histories, cuisines and wildlife — with photography and stories that reward curiosity."
+        title="Discover the Planet."
+        lead="Explore places across seven continents — their landscapes, cultures, histories, cuisines and wildlife — with photography and stories that reward curiosity."
+        typingPhrases={[
+          "Explore the World's Destinations.",
+          "Discover Cultures and Traditions.",
+          "Experience Nature and Wildlife.",
+          "Explore History and Heritage.",
+        ]}
         primaryCta={{ href: "/explore", label: "Start exploring" }}
         secondaryCta={{ href: "/countries", label: "Browse countries" }}
       />

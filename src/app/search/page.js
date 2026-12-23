@@ -28,9 +28,14 @@ export default async function SearchPage({ searchParams }) {
     <>
       <HeroSlideshow
         slides={HEROES.home.slice(0, 2)}
-        eyebrow="Search"
-        title="Find a place, a story, a photograph."
-        lead="Search runs against the live World Explorer database — country names, official names, capitals, subregions, story text and gallery titles."
+        eyebrow="Search World Explorer"
+        title="Find Your Next Discovery"
+        lead="Search countries, destinations, attractions, cultures, stories, and photographs across World Explorer."
+        typingPhrases={[
+          "Search countries and capitals.",
+          "Find destinations and attractions.",
+          "Discover stories and photographs.",
+        ]}
         compact
       />
 

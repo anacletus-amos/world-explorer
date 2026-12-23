@@ -24,7 +24,13 @@ export default function Carousel({ label = "Featured items", children }) {
   const scrollBy = (dir) => {
     const el = viewportRef.current;
     if (!el) return;
-    el.scrollBy({ left: dir * Math.max(300, el.clientWidth * 0.85), behavior: "smooth" });
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollBy({ left: dir * Math.max(300, el.clientWidth * 0.85), behavior: reduce ? "auto" : "smooth" });
+  };
+
+  const onKeyDown = (e) => {
+    if (e.key === "ArrowRight") { e.preventDefault(); scrollBy(1); }
+    if (e.key === "ArrowLeft") { e.preventDefault(); scrollBy(-1); }
   };
 
   return (
@@ -34,7 +40,8 @@ export default function Carousel({ label = "Featured items", children }) {
         ref={viewportRef}
         onScroll={update}
         tabIndex={0}
-        aria-label={`${label}, scrollable — use arrow buttons or scroll`}
+        onKeyDown={onKeyDown}
+        aria-label={`${label}, scrollable — use arrow buttons, arrow keys, or scroll`}
       >
         <div className="carousel__track">{children}</div>
       </div>
