@@ -58,7 +58,7 @@ function useMutation() {
 
 function PlacementFields({ form, setForm, countries }) {
   const def = placementLocation(form.placementLocation);
-  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value ?? "" }));
   return (
     <>
       <div className="admin-grid">
@@ -193,14 +193,14 @@ export function PlacementManager({ media, countries, initialPlacements = [] }) {
 
 function PlacementEditForm({ placement, countries, onSave, busy }) {
   const [form, setForm] = useState({
-    placementLocation: placement.placementLocation,
+    placementLocation: placement.placementLocation || "global_gallery",
     countrySlug: placement.countrySlug || "",
     pageRoute: placement.pageRoute || "",
     sectionIdentifier: placement.sectionIdentifier || "",
     imageRole: placement.imageRole || "gallery",
     displayOrder: placement.displayOrder || 0,
-    isGlobal: placement.isGlobal,
-    isPublished: placement.isPublished,
+    isGlobal: Boolean(placement.isGlobal),
+    isPublished: Boolean(placement.isPublished),
   });
   return (
     <form
@@ -220,7 +220,7 @@ function PlacementEditForm({ placement, countries, onSave, busy }) {
    ========================================================= */
 
 function SectionFields({ form, setForm }) {
-  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value ?? "" }));
   return (
     <>
       <div className="admin-grid">
@@ -352,7 +352,7 @@ function SectionEditor({ item, onSave, busy }) {
    ========================================================= */
 
 function PlaceFields({ form, setForm }) {
-  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value ?? "" }));
   return (
     <>
       <div className="admin-grid">
@@ -497,7 +497,7 @@ function PlaceEditor({ item, onSave, busy }) {
    ========================================================= */
 
 function TourismFields({ form, setForm, countries }) {
-  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value ?? "" }));
   return (
     <>
       <div className="admin-grid">

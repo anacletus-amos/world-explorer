@@ -262,6 +262,14 @@ export const MIGRATIONS = [
     ],
   },
   { version: 3, name: "backfill media placements from the existing media library", sql: BACKFILL_SQL },
+  {
+    version: 4,
+    name: "record the administrator actor on audit log entries",
+    sql: "",
+    alters: [
+      { table: "audit_logs", column: "actor", ddl: "ALTER TABLE audit_logs ADD COLUMN actor TEXT" },
+    ],
+  },
 ];
 
 /** Baseline SQL, kept for scripts that only need the original tables. */

@@ -55,8 +55,17 @@ export default function GalleryGrid({ items = [] }) {
             onClick={(e) => { triggerRef.current = e.currentTarget; setOpenIndex(i); }}
             aria-label={`View larger image: ${item.title}`}
           >
-            <Image src={item.imageUrl} alt={item.altText || item.title} width={900} height={640} loading="lazy" sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw" />
+            <Image
+              src={item.imageUrl}
+              alt={item.altText || item.title}
+              fill
+              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+              className="gallery-item__image"
+              loading="lazy"
+            />
             <span className="gallery-item__cap">{item.title}</span>
+            {item.category ? <span className="gallery-item__badge">{item.category}</span> : null}
+            {item.countrySlug ? <span className="gallery-item__country">{item.countrySlug}</span> : null}
           </button>
         ))}
       </div>

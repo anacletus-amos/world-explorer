@@ -32,7 +32,12 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }) {
   const { slug } = await params;
   let country = null;
-  try { country = await getCountryCached(slug); } catch { country = null; }
+  try {
+    country = await getCountryCached(slug);
+  } catch (err) {
+    console.error(`[country] metadata query failed for ${slug}:`, err?.message || err);
+    throw err;
+  }
   if (!country) return { title: "Country not found" };
   const title = `Explore ${country.name}`;
   const description = country.description || `Explore ${country.name}: capital ${country.capital || "—"}, geography, language, currency and travel context.`;
@@ -63,21 +68,27 @@ function Fact({ term, children }) {
 
 export default async function CountryDetailPage({ params }) {
   const { slug } = await params;
-  let country = null;
+  const country = await getCountryCached(slug).catch((err) => {
+    console.error(`[country] lookup failed for ${slug}:`, err?.message || err);
+    throw err;
+  });
+  if (!country) notFound();
   let related = [];
   let gallery = [];
   let wildlifeGallery = [];
   try {
-    country = await getCountryCached(slug);
-    if (country) {
-      related = await listRelatedCountries(country, 8);
-      gallery = (await listGalleryMedia({ countrySlug: slug, limit: 24 })).data;
-      wildlifeGallery = await listCountrySectionMedia(slug, { placement: "country_wildlife", limit: 8 });
-    }
-  } catch {
-    country = null;
+    const [relatedResult, galleryResult, wildlifeResult] = await Promise.all([
+      listRelatedCountries(country, 8),
+      listGalleryMedia({ countrySlug: slug, limit: 24 }),
+      listCountrySectionMedia(slug, { placement: "country_wildlife", limit: 8 }),
+    ]);
+    related = relatedResult;
+    gallery = galleryResult.data;
+    wildlifeGallery = wildlifeResult;
+  } catch (err) {
+    console.error(`[country] overview queries failed for ${slug}:`, err?.message || err);
+    throw err;
   }
-  if (!country) notFound();
 
   // Hero photography is ONLY media assigned to this country (database or the
   // small verified set). No continent/generic stand-in is ever labelled as

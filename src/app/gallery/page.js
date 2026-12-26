@@ -1,7 +1,7 @@
 import HeroSlideshow from "@/components/hero/HeroSlideshow.js";
 import GalleryGrid from "@/components/gallery/GalleryGrid.js";
 import Pagination from "@/components/ui/Pagination.js";
-import { listCountries, listGalleryMedia } from "@/lib/db/queries.js";
+import { listCountryOptions, listGalleryMedia } from "@/lib/db/queries.js";
 import { HEROES, MEDIA_CATEGORIES } from "@/lib/images.js";
 import { parsePagination } from "@/lib/format.js";
 
@@ -19,12 +19,17 @@ export default async function GalleryPage({ searchParams }) {
   const q = sp.q || "";
   const { page, limit } = parsePagination(new URLSearchParams(sp), { defaultLimit: 24 });
 
-  let result = { data: [], meta: { page, limit, total: 0, totalPages: 1 } };
-  let countries = [];
+  let result;
+  let countries;
   try {
-    result = await listGalleryMedia({ globalOnly: true, category, countrySlug: country, q, page, limit, includeFlags: category === "flag" });
-    countries = (await listCountries({ limit: 300, sort: "name" })).data;
-  } catch { /* empty state below */ }
+    [result, countries] = await Promise.all([
+      listGalleryMedia({ globalOnly: true, category, countrySlug: country, q, page, limit, includeFlags: category === "flag" }),
+      listCountryOptions(),
+    ]);
+  } catch (err) {
+    console.error("[gallery] query failed:", err?.message || err);
+    throw err;
+  }
 
   return (
     <>

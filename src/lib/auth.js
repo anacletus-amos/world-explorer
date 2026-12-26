@@ -70,20 +70,18 @@ export function verifySessionToken(token) {
 export async function verifyAdminLogin(password, email = "") {
   if (!password || typeof password !== "string") return { ok: false, configured: true, identity: null };
   if (email) {
-    try {
-      const { getUserByEmail } = await import("./db/queries.js");
-      const user = await getUserByEmail(email);
-      if (!user) return { ok: false, configured: true, identity: null };
-      if (!user.isActive) return { ok: false, configured: true, identity: null };
-      const ok = await bcrypt.compare(password, user.passwordHash);
-      return {
-        ok,
-        configured: true,
-        identity: ok ? { name: user.name, email: user.email, role: user.role } : null,
-      };
-    } catch {
-      return { ok: false, configured: false, identity: null };
-    }
+    // A database failure is an operational error, not a missing admin account:
+    // let it propagate so the route handler can log it and return 500.
+    const { getUserByEmail } = await import("./db/queries.js");
+    const user = await getUserByEmail(email);
+    if (!user) return { ok: false, configured: true, identity: null };
+    if (!user.isActive) return { ok: false, configured: true, identity: null };
+    const ok = await bcrypt.compare(password, user.passwordHash);
+    return {
+      ok,
+      configured: true,
+      identity: ok ? { name: user.name, email: user.email, role: user.role } : null,
+    };
   }
   const { ok, configured } = await verifyAdminPassword(password);
   if (!ok) return { ok, configured, identity: null };
@@ -161,6 +159,12 @@ export const ROLE_PERMISSIONS = {
 
 export function permissionsFor(role) {
   return ROLE_PERMISSIONS[role] || [];
+}
+
+/** Identify the administrator in audit logs without logging credentials. */
+export function actorFrom(session) {
+  if (!session) return null;
+  return session.email || session.name || null;
 }
 
 /**

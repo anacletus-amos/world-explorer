@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { isAdmin } from "@/lib/auth.js";
+import { requireAdmin } from "@/lib/auth.js";
 import { upsertMedia, getMediaBySlug, getCountryForAdmin, recordAudit } from "@/lib/db/queries.js";
 import { MEDIA_CATEGORIES, placementNote } from "@/lib/media-admin.js";
 import { slugify } from "@/lib/format.js";
@@ -14,7 +14,8 @@ const MAX_BYTES = 5 * 1024 * 1024; // 5 MB
 export async function POST(request) {
   const csrf = crossOriginError(request);
   if (csrf) return csrf;
-  if (!(await isAdmin())) return apiError("Administrator authentication required.", 401, "unauthorized");
+  const auth = await requireAdmin("media");
+  if (auth.error) return apiError(auth.error, auth.status, "unauthorized");
   let form;
   try {
     form = await request.formData();

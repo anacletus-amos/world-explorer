@@ -14,13 +14,22 @@ const LIKE_ESCAPE = " ESCAPE '\\'";
  * Returns null when no verified photo is assigned — the UI then shows an
  * honest placeholder instead of another country's photography.
  */
-function heroSubquery(column) {
-  return `(SELECT m.${column} FROM media m LEFT JOIN media_placements p ON p.media_id = m.id
+/**
+ * Resolve the hero media id exactly once per country, then join its columns.
+ * Selection order (hero role, country_hero placement, display_order, id DESC)
+ * is identical to the previous six correlated subqueries — only the repeated
+ * scans are eliminated.
+ */
+function heroMediaIdSubquery() {
+  return `(SELECT m.id FROM media m LEFT JOIN media_placements p ON p.media_id = m.id
     WHERE m.country_slug = countries.slug AND m.category <> 'flag' AND m.is_published = 1
     GROUP BY m.id
     ORDER BY MIN(CASE WHEN p.image_role = 'hero' THEN 0 WHEN p.placement_location = 'country_hero' THEN 1 ELSE 2 END) ASC, m.display_order ASC, m.id DESC LIMIT 1)`;
 }
-const COUNTRY_SELECT = `SELECT countries.*, ${heroSubquery("image_url")} AS hero_image, ${heroSubquery("title")} AS hero_title, ${heroSubquery("alt_text")} AS hero_alt, ${heroSubquery("photographer")} AS hero_photographer, ${heroSubquery("license")} AS hero_license, ${heroSubquery("source_url")} AS hero_source_url FROM countries`;
+const COUNTRY_SELECT = `SELECT countries.*,
+    hm.image_url AS hero_image, hm.title AS hero_title, hm.alt_text AS hero_alt,
+    hm.photographer AS hero_photographer, hm.license AS hero_license, hm.source_url AS hero_source_url
+  FROM countries LEFT JOIN media hm ON hm.id = ${heroMediaIdSubquery()}`;
 
 function countryRow(row) {
   if (!row) return null;
@@ -108,26 +117,38 @@ export async function listCountries({ q = "", continent = "", tag = "", page = 1
   const db = await ensureSchema();
   const where = [];
   const args = [];
-  if (onlyPublished) where.push("is_published = 1");
-  if (continent) { where.push("continent_slug = ?"); args.push(continent); }
+  if (onlyPublished) where.push("countries.is_published = 1");
+  if (continent) { where.push("countries.continent_slug = ?"); args.push(continent); }
   if (q) {
     const pattern = likeContains(q);
-    where.push(`(name LIKE ?${LIKE_ESCAPE} OR official_name LIKE ?${LIKE_ESCAPE} OR capital LIKE ?${LIKE_ESCAPE})`);
+    where.push(`(countries.name LIKE ?${LIKE_ESCAPE} OR countries.official_name LIKE ?${LIKE_ESCAPE} OR countries.capital LIKE ?${LIKE_ESCAPE})`);
     args.push(pattern, pattern, pattern);
   }
-  if (tag) { where.push(`tags LIKE ?${LIKE_ESCAPE}`); args.push(likeContains(`"${tag}"`)); }
+  if (tag) { where.push(`countries.tags LIKE ?${LIKE_ESCAPE}`); args.push(likeContains(`"${tag}"`)); }
   const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
-  const countRes = await db.execute({ sql: `SELECT COUNT(*) AS n FROM countries ${whereSql}`, args });
-  const total = Number(countRes.rows[0]?.n || 0);
   const offset = (page - 1) * limit;
-  const res = await db.execute({
-    sql: `${COUNTRY_SELECT} ${whereSql} ORDER BY ${SORTS[sort] || SORTS.name} LIMIT ? OFFSET ?`,
-    args: [...args, limit, offset],
-  });
+  const [countRes, res] = await Promise.all([
+    db.execute({ sql: `SELECT COUNT(*) AS n FROM countries ${whereSql}`, args }),
+    db.execute({
+      sql: `${COUNTRY_SELECT} ${whereSql} ORDER BY ${SORTS[sort] || SORTS.name} LIMIT ? OFFSET ?`,
+      args: [...args, limit, offset],
+    }),
+  ]);
+  const total = Number(countRes.rows[0]?.n || 0);
   return {
     data: res.rows.map(countryRow),
     meta: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) },
   };
+}
+
+/** Lightweight slug/name list for dropdowns (no hero media join). */
+export async function listCountryOptions() {
+  const db = await ensureSchema();
+  const res = await db.execute({
+    sql: "SELECT slug, name FROM countries WHERE is_published = 1 ORDER BY name COLLATE NOCASE",
+    args: [],
+  });
+  return res.rows.map((r) => ({ slug: r.slug, name: r.name }));
 }
 
 export async function getCountryBySlug(slug) {
@@ -165,22 +186,25 @@ export async function listContinentsWithCounts() {
 
 export async function getStats() {
   const db = await ensureSchema();
-  const one = async (sql, args = []) => {
-    const r = await db.execute({ sql, args });
-    return Number(r.rows[0]?.n || 0);
-  };
+  const counts = [
+    "SELECT COUNT(*) AS n FROM countries WHERE is_published = 1",
+    "SELECT COUNT(*) AS n FROM countries WHERE is_published = 1 AND independent = 1",
+    "SELECT COUNT(*) AS n FROM countries WHERE is_published = 1 AND independent = 0",
+    "SELECT COUNT(*) AS n FROM continents",
+    "SELECT COUNT(*) AS n FROM media",
+    "SELECT COUNT(*) AS n FROM stories WHERE is_published = 1",
+    "SELECT COUNT(*) AS n FROM countries WHERE is_published = 0",
+    "SELECT COUNT(*) AS n FROM places",
+    "SELECT COUNT(*) AS n FROM country_sections",
+    "SELECT COUNT(*) AS n FROM media_placements",
+    "SELECT COUNT(*) AS n FROM tourism_resources WHERE is_published = 1",
+  ];
+  const rows = await Promise.all(counts.map((sql) => db.execute({ sql, args: [] })));
+  const [countries, sovereignStates, territories, continents, media, stories, unpublishedCountries, places, sections, placements, tourismResources] =
+    rows.map((r) => Number(r.rows[0]?.n || 0));
   return {
-    countries: await one("SELECT COUNT(*) AS n FROM countries WHERE is_published = 1"),
-    sovereignStates: await one("SELECT COUNT(*) AS n FROM countries WHERE is_published = 1 AND independent = 1"),
-    territories: await one("SELECT COUNT(*) AS n FROM countries WHERE is_published = 1 AND independent = 0"),
-    continents: await one("SELECT COUNT(*) AS n FROM continents"),
-    media: await one("SELECT COUNT(*) AS n FROM media"),
-    stories: await one("SELECT COUNT(*) AS n FROM stories WHERE is_published = 1"),
-    unpublishedCountries: await one("SELECT COUNT(*) AS n FROM countries WHERE is_published = 0"),
-    places: await one("SELECT COUNT(*) AS n FROM places"),
-    sections: await one("SELECT COUNT(*) AS n FROM country_sections"),
-    placements: await one("SELECT COUNT(*) AS n FROM media_placements"),
-    tourismResources: await one("SELECT COUNT(*) AS n FROM tourism_resources WHERE is_published = 1"),
+    countries, sovereignStates, territories, continents, media, stories,
+    unpublishedCountries, places, sections, placements, tourismResources,
   };
 }
 
@@ -207,13 +231,15 @@ export async function listMedia({ category = "", countrySlug = "", q = "", page 
     args.push(pattern, pattern);
   }
   const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
-  const countRes = await db.execute({ sql: `SELECT COUNT(*) AS n FROM media ${whereSql}`, args });
-  const total = Number(countRes.rows[0]?.n || 0);
   const offset = (page - 1) * limit;
-  const res = await db.execute({
-    sql: `SELECT * FROM media ${whereSql} ORDER BY display_order ASC, id DESC LIMIT ? OFFSET ?`,
-    args: [...args, limit, offset],
-  });
+  const [countRes, res] = await Promise.all([
+    db.execute({ sql: `SELECT COUNT(*) AS n FROM media ${whereSql}`, args }),
+    db.execute({
+      sql: `SELECT * FROM media ${whereSql} ORDER BY display_order ASC, id DESC LIMIT ? OFFSET ?`,
+      args: [...args, limit, offset],
+    }),
+  ]);
+  const total = Number(countRes.rows[0]?.n || 0);
   return { data: res.rows.map(mediaRow), meta: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) } };
 }
 
@@ -223,13 +249,15 @@ export async function listStories({ category = "", page = 1, limit = 12 } = {}) 
   const args = [];
   if (category) { where.push("category = ?"); args.push(category); }
   const whereSql = `WHERE ${where.join(" AND ")}`;
-  const countRes = await db.execute({ sql: `SELECT COUNT(*) AS n FROM stories ${whereSql}`, args });
-  const total = Number(countRes.rows[0]?.n || 0);
   const offset = (page - 1) * limit;
-  const res = await db.execute({
-    sql: `SELECT * FROM stories ${whereSql} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
-    args: [...args, limit, offset],
-  });
+  const [countRes, res] = await Promise.all([
+    db.execute({ sql: `SELECT COUNT(*) AS n FROM stories ${whereSql}`, args }),
+    db.execute({
+      sql: `SELECT * FROM stories ${whereSql} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
+      args: [...args, limit, offset],
+    }),
+  ]);
+  const total = Number(countRes.rows[0]?.n || 0);
   return { data: res.rows.map(storyRow), meta: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) } };
 }
 
@@ -242,18 +270,20 @@ export async function getStoryBySlug(slug) {
 export async function searchAll(q, { countryLimit = 24 } = {}) {
   const db = await ensureSchema();
   const pattern = likeContains(q);
-  const countriesRes = await db.execute({
-    sql: `${COUNTRY_SELECT} WHERE countries.is_published = 1 AND (countries.name LIKE ?${LIKE_ESCAPE} OR countries.official_name LIKE ?${LIKE_ESCAPE} OR countries.capital LIKE ?${LIKE_ESCAPE} OR countries.subregion LIKE ?${LIKE_ESCAPE}) ORDER BY countries.name COLLATE NOCASE ASC LIMIT ?`,
-    args: [pattern, pattern, pattern, pattern, countryLimit],
-  });
-  const storiesRes = await db.execute({
-    sql: `SELECT * FROM stories WHERE is_published = 1 AND (title LIKE ?${LIKE_ESCAPE} OR excerpt LIKE ?${LIKE_ESCAPE} OR body LIKE ?${LIKE_ESCAPE}) ORDER BY title ASC LIMIT 12`,
-    args: [pattern, pattern, pattern],
-  });
-  const mediaRes = await db.execute({
-    sql: `SELECT * FROM media WHERE title LIKE ?${LIKE_ESCAPE} OR category LIKE ?${LIKE_ESCAPE} ORDER BY title ASC LIMIT 12`,
-    args: [pattern, pattern],
-  });
+  const [countriesRes, storiesRes, mediaRes] = await Promise.all([
+    db.execute({
+      sql: `${COUNTRY_SELECT} WHERE countries.is_published = 1 AND (countries.name LIKE ?${LIKE_ESCAPE} OR countries.official_name LIKE ?${LIKE_ESCAPE} OR countries.capital LIKE ?${LIKE_ESCAPE} OR countries.subregion LIKE ?${LIKE_ESCAPE}) ORDER BY countries.name COLLATE NOCASE ASC LIMIT ?`,
+      args: [pattern, pattern, pattern, pattern, countryLimit],
+    }),
+    db.execute({
+      sql: `SELECT * FROM stories WHERE is_published = 1 AND (title LIKE ?${LIKE_ESCAPE} OR excerpt LIKE ?${LIKE_ESCAPE} OR body LIKE ?${LIKE_ESCAPE}) ORDER BY title ASC LIMIT 12`,
+      args: [pattern, pattern, pattern],
+    }),
+    db.execute({
+      sql: `SELECT * FROM media WHERE title LIKE ?${LIKE_ESCAPE} OR category LIKE ?${LIKE_ESCAPE} ORDER BY title ASC LIMIT 12`,
+      args: [pattern, pattern],
+    }),
+  ]);
   return {
     countries: countriesRes.rows.map(countryRow),
     stories: storiesRes.rows.map(storyRow),
@@ -343,15 +373,26 @@ export async function updateCountryAdmin(slug, patch) {
   return getCountryForAdmin(slug);
 }
 
-export async function recordAudit(action, entity, entitySlug, details = "") {
+export async function recordAudit(action, entity, entitySlug, details = "", actor = null) {
   try {
+    let resolvedActor = actor;
+    if (!resolvedActor) {
+      try {
+        const { getSession, actorFrom } = await import("../auth.js");
+        resolvedActor = actorFrom(await getSession());
+      } catch {
+        // Outside a Next request (scripts/tests) there is no session to read.
+      }
+    }
     const db = await ensureSchema();
     await db.execute({
-      sql: "INSERT INTO audit_logs (action, entity, entity_slug, details) VALUES (?, ?, ?, ?)",
-      args: [action, entity, entitySlug || null, String(details).slice(0, 500)],
+      sql: "INSERT INTO audit_logs (action, entity, entity_slug, details, actor) VALUES (?, ?, ?, ?, ?)",
+      args: [action, entity, entitySlug || null, String(details).slice(0, 500), resolvedActor ? String(resolvedActor).slice(0, 200) : null],
     });
-  } catch {
-    // Audit failures must never break the underlying admin action response.
+  } catch (err) {
+    // Audit failures must never break the underlying admin action response,
+    // but they must be visible in server logs.
+    console.error("[audit] could not record action:", action, err?.message || err);
   }
 }
 
@@ -361,7 +402,7 @@ export async function listAudit(limit = 10) {
     sql: "SELECT * FROM audit_logs ORDER BY id DESC LIMIT ?",
     args: [limit],
   });
-  return res.rows.map((r) => ({ id: Number(r.id), action: r.action, entity: r.entity, entitySlug: r.entity_slug, details: r.details, createdAt: r.created_at }));
+  return res.rows.map((r) => ({ id: Number(r.id), action: r.action, entity: r.entity, entitySlug: r.entity_slug, details: r.details, actor: r.actor || null, createdAt: r.created_at }));
 }
 
 /* ---------------- Users (administrators) ---------------- */
@@ -429,13 +470,15 @@ export async function listAdminMedia({ q = "", category = "", countrySlug = "", 
     args.push(pattern, pattern);
   }
   const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
-  const countRes = await db.execute({ sql: `SELECT COUNT(*) AS n FROM media ${whereSql}`, args });
-  const total = Number(countRes.rows[0]?.n || 0);
   const offset = (page - 1) * limit;
-  const res = await db.execute({
-    sql: `SELECT * FROM media ${whereSql} ORDER BY id DESC LIMIT ? OFFSET ?`,
-    args: [...args, limit, offset],
-  });
+  const [countRes, res] = await Promise.all([
+    db.execute({ sql: `SELECT COUNT(*) AS n FROM media ${whereSql}`, args }),
+    db.execute({
+      sql: `SELECT * FROM media ${whereSql} ORDER BY id DESC LIMIT ? OFFSET ?`,
+      args: [...args, limit, offset],
+    }),
+  ]);
+  const total = Number(countRes.rows[0]?.n || 0);
   return { data: res.rows.map(mediaRow), meta: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) } };
 }
 
@@ -519,13 +562,15 @@ export async function listAdminStories({ q = "", page = 1, limit = 25 } = {}) {
     args.push(pattern, pattern);
   }
   const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
-  const countRes = await db.execute({ sql: `SELECT COUNT(*) AS n FROM stories ${whereSql}`, args });
-  const total = Number(countRes.rows[0]?.n || 0);
   const offset = (page - 1) * limit;
-  const res = await db.execute({
-    sql: `SELECT * FROM stories ${whereSql} ORDER BY id DESC LIMIT ? OFFSET ?`,
-    args: [...args, limit, offset],
-  });
+  const [countRes, res] = await Promise.all([
+    db.execute({ sql: `SELECT COUNT(*) AS n FROM stories ${whereSql}`, args }),
+    db.execute({
+      sql: `SELECT * FROM stories ${whereSql} ORDER BY id DESC LIMIT ? OFFSET ?`,
+      args: [...args, limit, offset],
+    }),
+  ]);
+  const total = Number(countRes.rows[0]?.n || 0);
   return { data: res.rows.map(storyRow), meta: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) } };
 }
 
@@ -570,15 +615,17 @@ export async function deleteCountryBySlug(slug) {
 /** Count everything that references a country before a destructive delete. */
 export async function getCountryUsage(slug) {
   const db = await ensureSchema();
-  const one = async (sql) => Number((await db.execute({ sql, args: [slug] })).rows[0]?.n || 0);
-  return {
-    media: await one("SELECT COUNT(*) AS n FROM media WHERE country_slug = ?"),
-    placements: await one("SELECT COUNT(*) AS n FROM media_placements WHERE country_slug = ?"),
-    places: await one("SELECT COUNT(*) AS n FROM places WHERE country_slug = ?"),
-    sections: await one("SELECT COUNT(*) AS n FROM country_sections WHERE country_slug = ?"),
-    stories: await one("SELECT COUNT(*) AS n FROM stories WHERE country_slug = ?"),
-    tourism: await one("SELECT COUNT(*) AS n FROM tourism_resources WHERE country_slug = ?"),
-  };
+  const counts = [
+    "SELECT COUNT(*) AS n FROM media WHERE country_slug = ?",
+    "SELECT COUNT(*) AS n FROM media_placements WHERE country_slug = ?",
+    "SELECT COUNT(*) AS n FROM places WHERE country_slug = ?",
+    "SELECT COUNT(*) AS n FROM country_sections WHERE country_slug = ?",
+    "SELECT COUNT(*) AS n FROM stories WHERE country_slug = ?",
+    "SELECT COUNT(*) AS n FROM tourism_resources WHERE country_slug = ?",
+  ];
+  const rows = await Promise.all(counts.map((sql) => db.execute({ sql, args: [slug] })));
+  const [media, placements, places, sections, stories, tourism] = rows.map((r) => Number(r.rows[0]?.n || 0));
+  return { media, placements, places, sections, stories, tourism };
 }
 
 /**
@@ -772,12 +819,14 @@ export async function listPlaces({ countrySlug = "", type = "", q = "", onlyPubl
     args.push(pattern, pattern);
   }
   const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
-  const countRes = await db.execute({ sql: `SELECT COUNT(*) AS n FROM places ${whereSql}`, args });
+  const [countRes, res] = await Promise.all([
+    db.execute({ sql: `SELECT COUNT(*) AS n FROM places ${whereSql}`, args }),
+    db.execute({
+      sql: `SELECT * FROM places ${whereSql} ORDER BY is_featured DESC, sort_order ASC, name COLLATE NOCASE ASC LIMIT ? OFFSET ?`,
+      args: [...args, limit, (page - 1) * limit],
+    }),
+  ]);
   const total = Number(countRes.rows[0]?.n || 0);
-  const res = await db.execute({
-    sql: `SELECT * FROM places ${whereSql} ORDER BY is_featured DESC, sort_order ASC, name COLLATE NOCASE ASC LIMIT ? OFFSET ?`,
-    args: [...args, limit, (page - 1) * limit],
-  });
   return { data: res.rows.map(placeRow), meta: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) } };
 }
 
@@ -968,37 +1017,56 @@ export async function listGalleryMedia({ countrySlug = "", globalOnly = false, c
     args.push(pattern, pattern);
   }
   const whereSql = `WHERE ${where.join(" AND ")}`;
-  const countRes = await db.execute({
-    sql: `SELECT COUNT(DISTINCT m.id) AS n FROM media m JOIN media_placements p ON p.media_id = m.id ${whereSql}`,
-    args,
-  });
+  const [countRes, res] = await Promise.all([
+    db.execute({
+      sql: `SELECT COUNT(DISTINCT m.id) AS n FROM media m JOIN media_placements p ON p.media_id = m.id ${whereSql}`,
+      args,
+    }),
+    db.execute({
+      sql: `SELECT m.*, MAX(p.is_global) AS is_global, GROUP_CONCAT(DISTINCT p.placement_location) AS placement_list
+            FROM media m JOIN media_placements p ON p.media_id = m.id
+            ${whereSql} GROUP BY m.id ORDER BY m.display_order ASC, m.id DESC LIMIT ? OFFSET ?`,
+      args: [...args, limit, (page - 1) * limit],
+    }),
+  ]);
   const total = Number(countRes.rows[0]?.n || 0);
-  const res = await db.execute({
-    sql: `SELECT m.*, MAX(p.is_global) AS is_global, GROUP_CONCAT(DISTINCT p.placement_location) AS placement_list
-          FROM media m JOIN media_placements p ON p.media_id = m.id
-          ${whereSql} GROUP BY m.id ORDER BY m.display_order ASC, m.id DESC LIMIT ? OFFSET ?`,
-    args: [...args, limit, (page - 1) * limit],
-  });
   return {
     data: res.rows.map((row) => ({ ...mediaRow(row), placementList: String(row.placement_list || "").split(",").filter(Boolean) })),
     meta: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) },
   };
 }
 
-export async function listCountrySectionMedia(countrySlug, { placement = "", categories = [], limit = 12 } = {}) {
+/**
+ * Media assigned to a country section. When `fallbackCategories` is provided,
+ * explicit `placement` matches always outrank category matches in one query,
+ * avoiding a second round trip when a section has few/high-priority images.
+ */
+export async function listCountrySectionMedia(countrySlug, { placement = "", categories = [], fallbackCategories = [], limit = 12 } = {}) {
   const db = await ensureSchema();
   const where = ["p.country_slug = ?", "p.is_published = 1", "m.is_published = 1"];
   const args = [countrySlug];
-  if (placement) { where.push("p.placement_location = ?"); args.push(placement); }
+  if (placement) {
+    if (fallbackCategories.length) {
+      where.push(`(p.placement_location = ? OR m.category IN (${fallbackCategories.map(() => "?").join(", ")}))`);
+      args.push(placement, ...fallbackCategories);
+    } else {
+      where.push("p.placement_location = ?");
+      args.push(placement);
+    }
+  }
   if (categories.length) {
     where.push(`m.category IN (${categories.map(() => "?").join(", ")})`);
     args.push(...categories);
   }
+  const selectArgs = placement ? [placement, ...args, limit] : [...args, limit];
   const res = await db.execute({
-    sql: `SELECT m.*, MAX(p.display_order) AS placement_order
+    sql: `SELECT m.*,
+            ${placement ? "MIN(CASE WHEN p.placement_location = ? THEN 0 ELSE 1 END) AS placement_priority," : ""}
+            MAX(p.display_order) AS placement_order
           FROM media m JOIN media_placements p ON p.media_id = m.id
-          WHERE ${where.join(" AND ")} GROUP BY m.id ORDER BY placement_order ASC, m.id DESC LIMIT ?`,
-    args: [...args, limit],
+          WHERE ${where.join(" AND ")} GROUP BY m.id
+          ORDER BY ${placement ? "placement_priority ASC," : ""} placement_order ASC, m.id DESC LIMIT ?`,
+    args: selectArgs,
   });
   return res.rows.map(mediaRow);
 }

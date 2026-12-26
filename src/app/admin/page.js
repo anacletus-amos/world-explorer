@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { ExternalLink } from "lucide-react";
 import { getSession } from "@/lib/auth.js";
 import {
-  getStats, listCountries, listAudit, listAdminMedia, listAdminStories, listUsers, listPlacements,
+  getStats, listCountries, listCountryOptions, listAudit, listAdminMedia, listAdminStories, listUsers, listPlacements,
 } from "@/lib/db/queries.js";
 import { CountryEditor, SignOutButton } from "@/components/admin/AdminControls.js";
 import { PlacementManager } from "@/components/admin/ContentSuite.js";
@@ -19,7 +19,10 @@ export const metadata = { title: "Admin Dashboard", robots: { index: false, foll
 export const dynamic = "force-dynamic";
 
 async function safe(fn, fallback) {
-  try { return await fn(); } catch { return fallback; }
+  try { return await fn(); } catch (err) {
+    console.error("[admin] dashboard query failed:", err?.message || err);
+    return fallback;
+  }
 }
 
 function truncate(value, n = 90) {
@@ -46,9 +49,9 @@ export default async function AdminDashboardPage({ searchParams }) {
     safe(() => listUsers(), []),
     safe(() => listAdminMedia({ q: mq, page: mediaPage.page, limit: mediaPage.limit }), { data: [], meta: { page: 1, limit: 12, total: 0, totalPages: 1 } }),
     safe(() => listAdminStories({ q: sq, page: storiesPage.page, limit: storiesPage.limit }), { data: [], meta: { page: 1, limit: 12, total: 0, totalPages: 1 } }),
-    safe(() => listCountries({ limit: 300, sort: "name" }), { data: [] }),
+    safe(() => listCountryOptions(), []),
   ]);
-  const countryOptions = (allCountries.data || []).map((c) => ({ slug: c.slug, name: c.name }));
+  const countryOptions = allCountries;
 
   let placementsByMedia = new Map();
   try {
@@ -113,7 +116,7 @@ export default async function AdminDashboardPage({ searchParams }) {
         {!stats ? (
           <div className="empty-state">
             <h3>Database unreachable</h3>
-            <p>Statistics could not be loaded. Check <code>DATABASE_URL</code> and run <code>npm run seed</code>.</p>
+            <p>Statistics could not be loaded. Check the database configuration and run <code>npm run seed</code>.</p>
           </div>
         ) : (
           <>
@@ -310,10 +313,10 @@ export default async function AdminDashboardPage({ searchParams }) {
               {audit.length ? (
                 <div className="table-wrap">
                   <table className="data">
-                    <thead><tr><th scope="col">When</th><th scope="col">Action</th><th scope="col">Entity</th><th scope="col">Details</th></tr></thead>
+                    <thead><tr><th scope="col">When</th><th scope="col">Actor</th><th scope="col">Action</th><th scope="col">Entity</th><th scope="col">Details</th></tr></thead>
                     <tbody>
                       {audit.map((a) => (
-                        <tr key={a.id}><td>{a.createdAt}</td><td>{a.action}</td><td>{a.entity} / {a.entitySlug || "—"}</td><td>{a.details}</td></tr>
+                        <tr key={a.id}><td>{a.createdAt}</td><td>{a.actor || "—"}</td><td>{a.action}</td><td>{a.entity} / {a.entitySlug || "—"}</td><td>{a.details}</td></tr>
                       ))}
                     </tbody>
                   </table>

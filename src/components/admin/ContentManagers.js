@@ -45,7 +45,7 @@ export function AddMediaForm({ countries }) {
   });
   const [file, setFile] = useState(null);
 
-  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value ?? "" }));
 
   async function onSubmit(e) {
     e.preventDefault();
@@ -94,16 +94,16 @@ export function AddMediaForm({ countries }) {
       </div>
       <div className="field">
         <label className="form-label" htmlFor="new-media-title">Image name</label>
-        <input id="new-media-title" className="input" value={form.title} onChange={set("title")} required maxLength={200} placeholder="e.g. Elephants at dusk" />
+        <input id="new-media-title" className="input" value={form.title || ""} onChange={set("title")} required maxLength={200} placeholder="e.g. Elephants at dusk" />
       </div>
       <div className="field">
         <label className="form-label" htmlFor="new-media-desc">Image description</label>
-        <textarea id="new-media-desc" className="textarea" value={form.altText} onChange={set("altText")} maxLength={2000} rows={3} placeholder="What does the image show? Used as alt text and gallery description." />
+        <textarea id="new-media-desc" className="textarea" value={form.altText || ""} onChange={set("altText")} maxLength={2000} rows={3} placeholder="What does the image show? Used as alt text and gallery description." />
       </div>
       {mode === "link" ? (
         <div className="field">
           <label className="form-label" htmlFor="new-media-url">Image link (https…)</label>
-          <input id="new-media-url" className="input" type="url" value={form.imageUrl} onChange={set("imageUrl")} required placeholder="https://…/image.jpg" />
+          <input id="new-media-url" className="input" type="url" value={form.imageUrl || ""} onChange={set("imageUrl")} required placeholder="https://…/image.jpg" />
         </div>
       ) : (
         <div className="field">
@@ -114,7 +114,7 @@ export function AddMediaForm({ countries }) {
       )}
       <div className="field">
         <label className="form-label" htmlFor="new-media-source">Cloud / source link (optional)</label>
-        <input id="new-media-source" className="input" type="url" value={form.sourceUrl} onChange={set("sourceUrl")} placeholder="https://… (where this asset is stored / published)" />
+        <input id="new-media-source" className="input" type="url" value={form.sourceUrl || ""} onChange={set("sourceUrl")} placeholder="https://… (where this asset is stored / published)" />
       </div>
       <div style={{ display: "grid", gap: "1rem", gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))" }}>
         <div className="field">
@@ -127,15 +127,15 @@ export function AddMediaForm({ countries }) {
         </div>
         <div className="field">
           <label className="form-label" htmlFor="new-media-photographer">Photographer (if known)</label>
-          <input id="new-media-photographer" className="input" value={form.photographer} onChange={set("photographer")} maxLength={200} />
+          <input id="new-media-photographer" className="input" value={form.photographer || ""} onChange={set("photographer")} maxLength={200} />
         </div>
         <div className="field">
           <label className="form-label" htmlFor="new-media-license">Licence (if known)</label>
-          <input id="new-media-license" className="input" value={form.license} onChange={set("license")} maxLength={200} placeholder="e.g. CC BY 4.0 — only if verified" />
+          <input id="new-media-license" className="input" value={form.license || ""} onChange={set("license")} maxLength={200} placeholder="e.g. CC BY 4.0 — only if verified" />
         </div>
         <div className="field">
           <label className="form-label" htmlFor="new-media-attribution">Attribution note</label>
-          <input id="new-media-attribution" className="input" value={form.attribution} onChange={set("attribution")} maxLength={500} />
+          <input id="new-media-attribution" className="input" value={form.attribution || ""} onChange={set("attribution")} maxLength={500} />
         </div>
       </div>
       {error ? <div className="alert alert--error" role="alert" style={{ margin: 0 }}>{error}</div> : null}
@@ -159,9 +159,9 @@ export function MediaEditor({ media, countries }) {
     sourceUrl: media.sourceUrl || "", photographer: media.photographer || "", license: media.license || "",
     attribution: media.attribution || "", countrySlug: media.countrySlug || "", category: media.category || "landscape",
     destinationSlug: media.destinationSlug || "", citySlug: media.citySlug || "", displayOrder: media.displayOrder || 0,
-    isPublished: media.isPublished,
+    isPublished: Boolean(media.isPublished),
   });
-  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value ?? "" }));
 
   async function onSubmit(e) {
     e.preventDefault();
@@ -188,19 +188,19 @@ export function MediaEditor({ media, countries }) {
     <form className="form-stack" onSubmit={onSubmit} aria-label={`Edit ${media.title}`}>
       <div className="field">
         <label className="form-label" htmlFor={`m-title-${media.id}`}>Image name</label>
-        <input id={`m-title-${media.id}`} className="input" value={form.title} onChange={set("title")} required maxLength={200} />
+        <input id={`m-title-${media.id}`} className="input" value={form.title || ""} onChange={set("title")} required maxLength={200} />
       </div>
       <div className="field">
         <label className="form-label" htmlFor={`m-desc-${media.id}`}>Image description</label>
-        <textarea id={`m-desc-${media.id}`} className="textarea" value={form.altText} onChange={set("altText")} maxLength={2000} rows={3} />
+        <textarea id={`m-desc-${media.id}`} className="textarea" value={form.altText || ""} onChange={set("altText")} maxLength={2000} rows={3} />
       </div>
       <div className="field">
         <label className="form-label" htmlFor={`m-url-${media.id}`}>Image link</label>
-        <input id={`m-url-${media.id}`} className="input" type="text" value={form.imageUrl} onChange={set("imageUrl")} required />
+        <input id={`m-url-${media.id}`} className="input" type="text" value={form.imageUrl || ""} onChange={set("imageUrl")} required />
       </div>
       <div className="field">
         <label className="form-label" htmlFor={`m-source-${media.id}`}>Cloud / source link</label>
-        <input id={`m-source-${media.id}`} className="input" type="text" value={form.sourceUrl} onChange={set("sourceUrl")} placeholder="https://…" />
+        <input id={`m-source-${media.id}`} className="input" type="text" value={form.sourceUrl || ""} onChange={set("sourceUrl")} placeholder="https://…" />
       </div>
       <div style={{ display: "grid", gap: "1rem", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))" }}>
         <div className="field">
@@ -213,27 +213,27 @@ export function MediaEditor({ media, countries }) {
         </div>
         <div className="field">
           <label className="form-label" htmlFor={`m-photo-${media.id}`}>Photographer</label>
-          <input id={`m-photo-${media.id}`} className="input" value={form.photographer} onChange={set("photographer")} maxLength={200} />
+          <input id={`m-photo-${media.id}`} className="input" value={form.photographer || ""} onChange={set("photographer")} maxLength={200} />
         </div>
         <div className="field">
           <label className="form-label" htmlFor={`m-lic-${media.id}`}>Licence</label>
-          <input id={`m-lic-${media.id}`} className="input" value={form.license} onChange={set("license")} maxLength={200} />
+          <input id={`m-lic-${media.id}`} className="input" value={form.license || ""} onChange={set("license")} maxLength={200} />
         </div>
         <div className="field">
           <label className="form-label" htmlFor={`m-attr-${media.id}`}>Attribution</label>
-          <input id={`m-attr-${media.id}`} className="input" value={form.attribution} onChange={set("attribution")} maxLength={500} />
+          <input id={`m-attr-${media.id}`} className="input" value={form.attribution || ""} onChange={set("attribution")} maxLength={500} />
         </div>
         <div className="field">
           <label className="form-label" htmlFor={`m-dest-${media.id}`}>Destination slug (optional)</label>
-          <input id={`m-dest-${media.id}`} className="input" value={form.destinationSlug} onChange={set("destinationSlug")} maxLength={200} />
+          <input id={`m-dest-${media.id}`} className="input" value={form.destinationSlug || ""} onChange={set("destinationSlug")} maxLength={200} />
         </div>
         <div className="field">
           <label className="form-label" htmlFor={`m-city-${media.id}`}>City slug (optional)</label>
-          <input id={`m-city-${media.id}`} className="input" value={form.citySlug} onChange={set("citySlug")} maxLength={200} />
+          <input id={`m-city-${media.id}`} className="input" value={form.citySlug || ""} onChange={set("citySlug")} maxLength={200} />
         </div>
         <div className="field">
           <label className="form-label" htmlFor={`m-order-${media.id}`}>Display order</label>
-          <input id={`m-order-${media.id}`} className="input" type="number" value={form.displayOrder} onChange={set("displayOrder")} />
+          <input id={`m-order-${media.id}`} className="input" type="number" value={form.displayOrder ?? 0} onChange={set("displayOrder")} />
         </div>
       </div>
       <label className="check-inline">
@@ -285,7 +285,7 @@ export function DeleteMediaButton({ media }) {
 export function AddStoryForm() {
   const { router, busy, setBusy, error, setError, notice, setNotice } = useBusyRouter();
   const [form, setForm] = useState({ title: "", excerpt: "", body: "", category: "learning", heroImage: "", isPublished: true });
-  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value ?? "" }));
 
   async function onSubmit(e) {
     e.preventDefault();
@@ -311,15 +311,15 @@ export function AddStoryForm() {
   return (
     <form className="form-stack search-panel" onSubmit={onSubmit} aria-label="Add story">
       <h3 style={{ marginBottom: 0 }}>Add story</h3>
-      <div className="field"><label className="form-label" htmlFor="s-title">Title</label><input id="s-title" className="input" value={form.title} onChange={set("title")} required maxLength={300} /></div>
-      <div className="field"><label className="form-label" htmlFor="s-excerpt">Excerpt</label><textarea id="s-excerpt" className="textarea" value={form.excerpt} onChange={set("excerpt")} rows={2} maxLength={2000} /></div>
-      <div className="field"><label className="form-label" htmlFor="s-body">Body (blank line = new paragraph)</label><textarea id="s-body" className="textarea" value={form.body} onChange={set("body")} rows={6} required /></div>
+      <div className="field"><label className="form-label" htmlFor="s-title">Title</label><input id="s-title" className="input" value={form.title || ""} onChange={set("title")} required maxLength={300} /></div>
+      <div className="field"><label className="form-label" htmlFor="s-excerpt">Excerpt</label><textarea id="s-excerpt" className="textarea" value={form.excerpt || ""} onChange={set("excerpt")} rows={2} maxLength={2000} /></div>
+      <div className="field"><label className="form-label" htmlFor="s-body">Body (blank line = new paragraph)</label><textarea id="s-body" className="textarea" value={form.body || ""} onChange={set("body")} rows={6} required /></div>
       <div style={{ display: "grid", gap: "1rem", gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))" }}>
-        <div className="field"><label className="form-label" htmlFor="s-cat">Category</label><input id="s-cat" className="input" value={form.category} onChange={set("category")} /></div>
-        <div className="field"><label className="form-label" htmlFor="s-hero">Hero image link (https or /uploads/…)</label><input id="s-hero" className="input" value={form.heroImage} onChange={set("heroImage")} /></div>
+        <div className="field"><label className="form-label" htmlFor="s-cat">Category</label><input id="s-cat" className="input" value={form.category || ""} onChange={set("category")} /></div>
+        <div className="field"><label className="form-label" htmlFor="s-hero">Hero image link (https or /uploads/…)</label><input id="s-hero" className="input" value={form.heroImage || ""} onChange={set("heroImage")} /></div>
       </div>
       <label style={{ display: "flex", gap: "0.5rem", alignItems: "center", fontWeight: 600 }}>
-        <input type="checkbox" checked={form.isPublished} onChange={set("isPublished")} /> Published
+        <input type="checkbox" checked={!!form.isPublished} onChange={set("isPublished")} /> Published
       </label>
       {error ? <div className="alert alert--error" role="alert" style={{ margin: 0 }}>{error}</div> : null}
       {notice ? <div className="alert alert--ok" role="status" style={{ margin: 0 }}>{notice}</div> : null}
@@ -332,9 +332,9 @@ export function StoryEditor({ story }) {
   const { router, busy, setBusy, error, setError, notice, setNotice } = useBusyRouter();
   const [form, setForm] = useState({
     title: story.title || "", excerpt: story.excerpt || "", body: story.body || "",
-    category: story.category || "learning", heroImage: story.heroImage || "", isPublished: story.isPublished,
+    category: story.category || "learning", heroImage: story.heroImage || "", isPublished: Boolean(story.isPublished),
   });
-  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value ?? "" }));
 
   async function onSubmit(e) {
     e.preventDefault();
@@ -358,15 +358,15 @@ export function StoryEditor({ story }) {
 
   return (
     <form className="form-stack" onSubmit={onSubmit} aria-label={`Edit story ${story.title}`}>
-      <div className="field"><label className="form-label" htmlFor={`st-title-${story.slug}`}>Title</label><input id={`st-title-${story.slug}`} className="input" value={form.title} onChange={set("title")} required maxLength={300} /></div>
-      <div className="field"><label className="form-label" htmlFor={`st-excerpt-${story.slug}`}>Excerpt</label><textarea id={`st-excerpt-${story.slug}`} className="textarea" value={form.excerpt} onChange={set("excerpt")} rows={2} maxLength={2000} /></div>
-      <div className="field"><label className="form-label" htmlFor={`st-body-${story.slug}`}>Body</label><textarea id={`st-body-${story.slug}`} className="textarea" value={form.body} onChange={set("body")} rows={7} /></div>
+      <div className="field"><label className="form-label" htmlFor={`st-title-${story.slug}`}>Title</label><input id={`st-title-${story.slug}`} className="input" value={form.title || ""} onChange={set("title")} required maxLength={300} /></div>
+      <div className="field"><label className="form-label" htmlFor={`st-excerpt-${story.slug}`}>Excerpt</label><textarea id={`st-excerpt-${story.slug}`} className="textarea" value={form.excerpt || ""} onChange={set("excerpt")} rows={2} maxLength={2000} /></div>
+      <div className="field"><label className="form-label" htmlFor={`st-body-${story.slug}`}>Body</label><textarea id={`st-body-${story.slug}`} className="textarea" value={form.body || ""} onChange={set("body")} rows={7} /></div>
       <div style={{ display: "grid", gap: "1rem", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))" }}>
-        <div className="field"><label className="form-label" htmlFor={`st-cat-${story.slug}`}>Category</label><input id={`st-cat-${story.slug}`} className="input" value={form.category} onChange={set("category")} /></div>
-        <div className="field"><label className="form-label" htmlFor={`st-hero-${story.slug}`}>Hero image link</label><input id={`st-hero-${story.slug}`} className="input" value={form.heroImage} onChange={set("heroImage")} /></div>
+        <div className="field"><label className="form-label" htmlFor={`st-cat-${story.slug}`}>Category</label><input id={`st-cat-${story.slug}`} className="input" value={form.category || ""} onChange={set("category")} /></div>
+        <div className="field"><label className="form-label" htmlFor={`st-hero-${story.slug}`}>Hero image link</label><input id={`st-hero-${story.slug}`} className="input" value={form.heroImage || ""} onChange={set("heroImage")} /></div>
       </div>
       <label style={{ display: "flex", gap: "0.5rem", alignItems: "center", fontWeight: 600 }}>
-        <input type="checkbox" checked={form.isPublished} onChange={set("isPublished")} /> Published
+        <input type="checkbox" checked={!!form.isPublished} onChange={set("isPublished")} /> Published
       </label>
       {error ? <div className="alert alert--error" role="alert" style={{ margin: 0 }}>{error}</div> : null}
       {notice ? <div className="alert alert--ok" role="status" style={{ margin: 0 }}>{notice}</div> : null}
@@ -399,7 +399,7 @@ export function DeleteStoryButton({ story }) {
 export function AddCountryForm() {
   const { router, busy, setBusy, error, setError, notice, setNotice } = useBusyRouter();
   const [form, setForm] = useState({ name: "", capital: "", continentSlug: "africa", description: "", isPublished: true });
-  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value ?? "" }));
 
   async function onSubmit(e) {
     e.preventDefault();
@@ -424,18 +424,18 @@ export function AddCountryForm() {
     <form className="form-stack search-panel" onSubmit={onSubmit} aria-label="Add country">
       <h3 style={{ marginBottom: 0 }}>Add country / territory</h3>
       <div style={{ display: "grid", gap: "1rem", gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))" }}>
-        <div className="field"><label className="form-label" htmlFor="c-name">Name</label><input id="c-name" className="input" value={form.name} onChange={set("name")} required maxLength={200} /></div>
-        <div className="field"><label className="form-label" htmlFor="c-capital">Capital</label><input id="c-capital" className="input" value={form.capital} onChange={set("capital")} maxLength={200} /></div>
+        <div className="field"><label className="form-label" htmlFor="c-name">Name</label><input id="c-name" className="input" value={form.name || ""} onChange={set("name")} required maxLength={200} /></div>
+        <div className="field"><label className="form-label" htmlFor="c-capital">Capital</label><input id="c-capital" className="input" value={form.capital || ""} onChange={set("capital")} maxLength={200} /></div>
         <div className="field">
           <label className="form-label" htmlFor="c-continent">Continent</label>
-          <select id="c-continent" className="select" value={form.continentSlug} onChange={set("continentSlug")}>
+          <select id="c-continent" className="select" value={form.continentSlug || ""} onChange={set("continentSlug")}>
             {CONTINENTS.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
           </select>
         </div>
       </div>
-      <div className="field"><label className="form-label" htmlFor="c-desc">Description</label><textarea id="c-desc" className="textarea" value={form.description} onChange={set("description")} rows={3} maxLength={5000} /></div>
+      <div className="field"><label className="form-label" htmlFor="c-desc">Description</label><textarea id="c-desc" className="textarea" value={form.description || ""} onChange={set("description")} rows={3} maxLength={5000} /></div>
       <label style={{ display: "flex", gap: "0.5rem", alignItems: "center", fontWeight: 600 }}>
-        <input type="checkbox" checked={form.isPublished} onChange={set("isPublished")} /> Published
+        <input type="checkbox" checked={!!form.isPublished} onChange={set("isPublished")} /> Published
       </label>
       {error ? <div className="alert alert--error" role="alert" style={{ margin: 0 }}>{error}</div> : null}
       {notice ? <div className="alert alert--ok" role="status" style={{ margin: 0 }}>{notice}</div> : null}

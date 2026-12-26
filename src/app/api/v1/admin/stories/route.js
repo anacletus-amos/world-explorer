@@ -1,4 +1,4 @@
-import { isAdmin } from "@/lib/auth.js";
+import { requireAdmin } from "@/lib/auth.js";
 import {
   listAdminStories, upsertStory, getStoryForAdmin, updateStoryBySlug, deleteStoryBySlug, recordAudit, getCountryForAdmin,
 } from "@/lib/db/queries.js";
@@ -44,8 +44,14 @@ async function checkCountry(fields) {
   return country ? null : `Country “${fields.countrySlug}” does not exist in the directory.`;
 }
 
+async function auth() {
+  const result = await requireAdmin("content");
+  return result.error ? { error: apiError(result.error, result.status, "unauthorized") } : result;
+}
+
 export async function GET(request) {
-  if (!(await isAdmin())) return apiError("Administrator authentication required.", 401, "unauthorized");
+  const session = await auth();
+  if (session.error) return session.error;
   try {
     const url = new URL(request.url);
     const { page, limit } = parsePagination(url.searchParams, { defaultLimit: 25 });
@@ -59,7 +65,8 @@ export async function GET(request) {
 export async function POST(request) {
   const csrf = crossOriginError(request);
   if (csrf) return csrf;
-  if (!(await isAdmin())) return apiError("Administrator authentication required.", 401, "unauthorized");
+  const session = await auth();
+  if (session.error) return session.error;
   let body;
   try { body = await request.json(); } catch { return apiError("Invalid JSON body.", 400, "invalid_body"); }
   const checked = cleanFields(body, { partial: false });
@@ -85,7 +92,8 @@ export async function POST(request) {
 export async function PATCH(request) {
   const csrf = crossOriginError(request);
   if (csrf) return csrf;
-  if (!(await isAdmin())) return apiError("Administrator authentication required.", 401, "unauthorized");
+  const session = await auth();
+  if (session.error) return session.error;
   let body;
   try { body = await request.json(); } catch { return apiError("Invalid JSON body.", 400, "invalid_body"); }
   if (typeof body?.slug !== "string" || !body.slug) return apiError("slug is required.", 400, "validation");
@@ -107,7 +115,8 @@ export async function PATCH(request) {
 export async function DELETE(request) {
   const csrf = crossOriginError(request);
   if (csrf) return csrf;
-  if (!(await isAdmin())) return apiError("Administrator authentication required.", 401, "unauthorized");
+  const session = await auth();
+  if (session.error) return session.error;
   const slug = new URL(request.url).searchParams.get("slug");
   if (!slug) return apiError("slug query parameter is required.", 400, "validation");
   try {

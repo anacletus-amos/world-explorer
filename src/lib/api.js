@@ -9,6 +9,12 @@ export function apiError(message, status = 400, code = "bad_request") {
   return json({ error: { message, code } }, { status });
 }
 
+/** Log unexpected server-side failures without leaking internal details to clients. */
+export function serverError(label, err, message = "An internal server error occurred.") {
+  console.error(`[api] ${label}:`, err?.message || err);
+  return apiError(message, 500, "server_error");
+}
+
 /** Minimal body validation helpers (no extra dependency needed). */
 export function requireString(value, field, { min = 1, max = 2000 } = {}) {
   if (typeof value !== "string" || value.trim().length < min) {

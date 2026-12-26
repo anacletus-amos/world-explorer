@@ -1,6 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { isAdmin } from "@/lib/auth.js";
+import { requireAdmin } from "@/lib/auth.js";
 import {
   listAdminMedia, upsertMedia, getMediaBySlug, getMediaById, updateMediaById, deleteMediaById, recordAudit,
   getMediaUsage, countMediaWithSameImage,
@@ -21,8 +21,14 @@ async function uniqueMediaSlug(title) {
   return `${base}-${Date.now().toString(36)}`;
 }
 
+async function auth() {
+  const result = await requireAdmin("media");
+  return result.error ? { error: apiError(result.error, result.status, "unauthorized") } : result;
+}
+
 export async function GET(request) {
-  if (!(await isAdmin())) return apiError("Administrator authentication required.", 401, "unauthorized");
+  const session = await auth();
+  if (session.error) return session.error;
   try {
     const url = new URL(request.url);
     const { page, limit } = parsePagination(url.searchParams, { defaultLimit: 25 });
@@ -42,7 +48,8 @@ export async function GET(request) {
 export async function POST(request) {
   const csrf = crossOriginError(request);
   if (csrf) return csrf;
-  if (!(await isAdmin())) return apiError("Administrator authentication required.", 401, "unauthorized");
+  const session = await auth();
+  if (session.error) return session.error;
   let body;
   try { body = await request.json(); } catch { return apiError("Invalid JSON body.", 400, "invalid_body"); }
   const checked = await validateMediaFields(body, { partial: false });
@@ -62,7 +69,8 @@ export async function POST(request) {
 export async function PATCH(request) {
   const csrf = crossOriginError(request);
   if (csrf) return csrf;
-  if (!(await isAdmin())) return apiError("Administrator authentication required.", 401, "unauthorized");
+  const session = await auth();
+  if (session.error) return session.error;
   let body;
   try { body = await request.json(); } catch { return apiError("Invalid JSON body.", 400, "invalid_body"); }
   const id = Number(body?.id);
@@ -93,7 +101,8 @@ export async function PATCH(request) {
 export async function DELETE(request) {
   const csrf = crossOriginError(request);
   if (csrf) return csrf;
-  if (!(await isAdmin())) return apiError("Administrator authentication required.", 401, "unauthorized");
+  const session = await auth();
+  if (session.error) return session.error;
   const url = new URL(request.url);
   const id = Number(url.searchParams.get("id"));
   if (!Number.isFinite(id) || id <= 0) return apiError("id query parameter is required.", 400, "validation");

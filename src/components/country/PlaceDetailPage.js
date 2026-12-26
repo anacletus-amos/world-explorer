@@ -30,7 +30,10 @@ export default async function PlaceDetailPage({ countrySlug, type, slug }) {
   const country = await getCountryCached(countrySlug);
   if (!country) notFound();
 
-  let place = await getPlace(countrySlug, type, slug).catch(() => null);
+  let place = await getPlace(countrySlug, type, slug).catch((err) => {
+    console.error(`[place] lookup failed for ${countrySlug}/${type}/${slug}:`, err?.message || err);
+    throw err;
+  });
   if (!place && type === "city" && country.capital && slug === slugify(country.capital)) {
     place = {
       id: null,
@@ -49,12 +52,16 @@ export default async function PlaceDetailPage({ countrySlug, type, slug }) {
   }
   if (!place) notFound();
 
+  const query = (label, fn, fallback) => fn().catch((err) => {
+    console.error(`[place] ${label} failed for ${countrySlug}/${type}/${slug}:`, err?.message || err);
+    throw err;
+  });
   const [media, fallbackMedia, gallery, tourism, relatedResult] = await Promise.all([
-    place.id ? listPlaceMedia(countrySlug, place.id, 12).catch(() => []) : Promise.resolve([]),
-    listCountrySectionMedia(countrySlug, { placement: `country_${type === "city" ? "cities" : type === "destination" ? "destinations" : "attractions"}`, limit: 8 }).catch(() => []),
-    listGalleryMedia({ countrySlug, limit: 6 }).catch(() => ({ data: [] })),
-    listTourismResources({ countrySlug }).catch(() => []),
-    listPlaces({ countrySlug, type, limit: 8 }).catch(() => ({ data: [] })),
+    place.id ? query("place media", () => listPlaceMedia(countrySlug, place.id, 12)) : Promise.resolve([]),
+    query("section media", () => listCountrySectionMedia(countrySlug, { placement: `country_${type === "city" ? "cities" : type === "destination" ? "destinations" : "attractions"}`, limit: 8 })),
+    query("gallery", () => listGalleryMedia({ countrySlug, limit: 6 })),
+    query("tourism", () => listTourismResources({ countrySlug })),
+    query("related", () => listPlaces({ countrySlug, type, limit: 8 })),
   ]);
   const related = (relatedResult.data || []).filter((p) => p.slug !== place.slug).slice(0, 6);
   const images = media.length ? media : fallbackMedia;

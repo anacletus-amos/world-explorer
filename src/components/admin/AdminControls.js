@@ -27,7 +27,7 @@ export function CountryEditor({ country }) {
   const router = useRouter();
   const [capital, setCapital] = useState(country.capital || "");
   const [description, setDescription] = useState(country.description || "");
-  const [isPublished, setIsPublished] = useState(country.isPublished);
+  const [isPublished, setIsPublished] = useState(Boolean(country.isPublished));
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -68,7 +68,7 @@ export function CountryEditor({ country }) {
         <textarea id={`desc-${country.slug}`} className="textarea" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={5000} rows={4} />
       </div>
       <label style={{ display: "flex", gap: "0.5rem", alignItems: "center", fontWeight: 600 }}>
-        <input type="checkbox" checked={isPublished} onChange={(e) => setIsPublished(e.target.checked)} />
+        <input type="checkbox" checked={!!isPublished} onChange={(e) => setIsPublished(e.target.checked)} />
         Published (visible on the public site)
       </label>
       {error ? <div className="alert alert--error" role="alert" style={{ margin: 0 }}>{error}</div> : null}

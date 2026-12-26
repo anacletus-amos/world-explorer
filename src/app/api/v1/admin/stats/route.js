@@ -1,13 +1,14 @@
-import { isAdmin } from "@/lib/auth.js";
+import { requireAdmin } from "@/lib/auth.js";
 import { getStats, listAudit } from "@/lib/db/queries.js";
-import { json, apiError } from "@/lib/api.js";
+import { json, apiError, serverError } from "@/lib/api.js";
 
 export async function GET() {
-  if (!(await isAdmin())) return apiError("Administrator authentication required.", 401, "unauthorized");
+  const auth = await requireAdmin("settings");
+  if (auth.error) return apiError(auth.error, auth.status, "unauthorized");
   try {
     const [stats, audit] = await Promise.all([getStats(), listAudit(10)]);
     return json({ data: { stats, recentAudit: audit } });
-  } catch {
-    return apiError("Could not load administrator statistics.", 500, "server_error");
+  } catch (err) {
+    return serverError("admin.stats", err, "Could not load administrator statistics.");
   }
 }

@@ -63,26 +63,29 @@ export default async function CountrySectionPage({ countrySlug, section: section
   const category = String(searchParams.category || "");
   const q = String(searchParams.q || "");
 
-  const [sections, placesResult, related, stories, tourism, gallery] = await Promise.all([
-    listCountrySections(countrySlug, { section: sectionSlug }).catch(() => []),
+  const query = (label, fn) => fn().catch((err) => {
+    console.error(`[country-section] ${label} failed for ${countrySlug}/${sectionSlug}:`, err?.message || err);
+    throw err;
+  });
+  const [sections, placesResult, related, stories, tourism, gallery, media] = await Promise.all([
+    query("sections", () => listCountrySections(countrySlug, { section: sectionSlug })),
     section.placeType
-      ? listPlaces({ countrySlug, type: section.placeType, limit: 60 }).catch(() => ({ data: [] }))
+      ? query("places", () => listPlaces({ countrySlug, type: section.placeType, limit: 60 }))
       : Promise.resolve({ data: [] }),
-    listRelatedCountries(country, 6).catch(() => []),
-    listCountryStories(countrySlug, 4).catch(() => []),
-    listTourismResources({ countrySlug }).catch(() => []),
+    query("related", () => listRelatedCountries(country, 6)),
+    query("stories", () => listCountryStories(countrySlug, 4)),
+    query("tourism", () => listTourismResources({ countrySlug })),
     isGallery
-      ? listGalleryMedia({ countrySlug, category, q, page, limit: 24 }).catch(() => ({ data: [], meta: { page: 1, limit: 24, total: 0, totalPages: 1 } }))
+      ? query("gallery", () => listGalleryMedia({ countrySlug, category, q, page, limit: 24 }))
       : Promise.resolve(null),
+    !isGallery && sectionSlug !== "travel-guide"
+      ? query("media", () => listCountrySectionMedia(countrySlug, {
+        placement: `country_${sectionSlug}`,
+        fallbackCategories: section.mediaCategories,
+        limit: 8,
+      }))
+      : Promise.resolve([]),
   ]);
-
-  let media = [];
-  if (!isGallery && sectionSlug !== "travel-guide") {
-    media = await listCountrySectionMedia(countrySlug, { placement: `country_${sectionSlug}`, limit: 8 }).catch(() => []);
-    if (!media.length && section.mediaCategories.length) {
-      media = await listCountrySectionMedia(countrySlug, { categories: section.mediaCategories, limit: 8 }).catch(() => []);
-    }
-  }
 
   const places = placesResult.data || [];
   const capital = country.capital

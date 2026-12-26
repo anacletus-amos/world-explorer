@@ -11,7 +11,10 @@ export async function placeMetadata(paramsPromise, type) {
   const country = await getCountryCached(params.slug);
   if (!country) return { title: "Country not found" };
   const slug = type === "city" ? params.city : type === "destination" ? params.destination : params.attraction;
-  let place = await getPlace(country.slug, type, slug).catch(() => null);
+  let place = await getPlace(country.slug, type, slug).catch((err) => {
+    console.error(`[place-metadata] lookup failed for ${country.slug}/${type}/${slug}:`, err?.message || err);
+    throw err;
+  });
   if (!place && type === "city" && country.capital && slug === slugify(country.capital)) {
     place = { name: country.capital, summary: `Capital city of ${country.name}.` };
   }

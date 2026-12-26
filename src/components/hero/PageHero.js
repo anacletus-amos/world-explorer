@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Camera } from "lucide-react";
-import TypingEffect from "./TypingEffect.js";
+import HeroTitle from "./HeroTitle.js";
 import HeroCrossfade from "./HeroCrossfade.js";
 
 /**
@@ -11,8 +11,10 @@ import HeroCrossfade from "./HeroCrossfade.js";
  * no client JavaScript required. `imageUrl` must be photography verified
  * for this exact page/country; when it is absent the hero falls back to a
  * designed identity gradient (with the country flag where supplied) instead
- * of borrowing an unrelated photograph. `typingPhrases` is used sparingly
- * (home / search promotional lines) and never carries the page title.
+ * of borrowing an unrelated photograph. `typingPhrases` (used sparingly on
+ * home / search) rotates the heading itself through the phrases with a
+ * typing effect while the server-rendered title stays canonical for SEO
+ * and assistive technology.
  */
 export default function PageHero({
   eyebrow,
@@ -54,9 +56,12 @@ export default function PageHero({
         <div className="hero__content">
           {children}
           {eyebrow ? <p className="eyebrow hero__eyebrow">{eyebrow}</p> : null}
-          <h1>{title}</h1>
+          {title && typingPhrases && typingPhrases.length ? (
+            <HeroTitle title={title} phrases={typingPhrases} />
+          ) : (
+            <h1>{title}</h1>
+          )}
           {lead ? <p className="hero__lead">{lead}</p> : null}
-          {typingPhrases ? <TypingEffect phrases={typingPhrases} /> : null}
           {primaryCta || secondaryCta ? (
             <div className="hero__ctas">
               {primaryCta ? (

@@ -75,6 +75,45 @@ p { margin: 0 0 1em; }
 .section-head h2 { font-size: clamp(1.9rem, 4vw, 2.9rem); }
 .section-head p { color: var(--muted); font-size: 1.05rem; }
 .section--sea .section-head p { color: #cfded9; }
+
+/* Light-surfaced components keep their own ink colours when they are nested
+   inside a dark band. `.section--sea h2/h3/p` are element selectors, so they
+   outrank the single-class `.card__title`, `.card__meta` and `.card__desc`
+   rules below and were painting card text white/pale on a white card body. */
+.section--sea .card,
+.section--sea .feature-card,
+.section--sea .empty-state,
+.section--sea .search-panel,
+.section--sea .filter-bar,
+.section--sea .stat-card,
+.section--sea .media-card,
+.section--sea .place-card,
+.section--sea .fact,
+.section--sea .theme-panel,
+.section--sea .table-wrap,
+.section--sea .map-shell,
+.section--sea .map-fallback { color: var(--ink); }
+
+.section--sea .card__title,
+.section--sea .empty-state h3,
+.section--sea .stat-card h3,
+.section--sea .place-card h3,
+.section--sea .media-card h3,
+.section--sea .theme-panel h3 { color: var(--ink); }
+
+.section--sea .card__meta { color: var(--accent-dark); }
+
+.section--sea .card__desc,
+.section--sea .empty-state p,
+.section--sea .search-panel p,
+.section--sea .filter-bar p,
+.section--sea .stat-card p,
+.section--sea .place-card p,
+.section--sea .media-card p,
+.section--sea .fact p,
+.section--sea .theme-panel p { color: var(--muted); }
+
+.section--sea .card__foot { color: var(--sea); }
 .section-head__row { display: flex; align-items: flex-end; justify-content: space-between; gap: 1.5rem; flex-wrap: wrap; max-width: none; }
 
 /* ---------- Buttons ---------- */
@@ -312,12 +351,67 @@ p { margin: 0 0 1em; }
 .pagination .is-disabled { opacity: 0.45; pointer-events: none; }
 
 /* ---------- Gallery ---------- */
-.gallery-grid { columns: 3 300px; column-gap: 1.2rem; }
-.gallery-item { break-inside: avoid; margin-bottom: 1.2rem; border-radius: var(--radius-lg); overflow: hidden; position: relative; border: 0; padding: 0; cursor: zoom-in; background: var(--sand); width: 100%; text-align: left; font: inherit; }
-.gallery-item img { width: 100%; height: auto; transition: transform 0.6s var(--ease); }
-.gallery-item:hover img { transform: scale(1.04); }
-.gallery-item__cap { position: absolute; inset: auto 0 0 0; padding: 2.2rem 1.1rem 0.9rem; color: #fff; font-weight: 650;
-  background: linear-gradient(180deg, transparent, rgba(10, 26, 34, 0.85)); }
+.gallery-grid {
+  display: grid;
+  gap: 1.2rem;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+}
+.gallery-item {
+  break-inside: avoid;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  position: relative;
+  border: 0;
+  padding: 0;
+  cursor: zoom-in;
+  background: var(--sand);
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  display: block;
+  aspect-ratio: 4 / 3;
+}
+.gallery-item__image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.6s var(--ease);
+  display: block;
+}
+.gallery-item:hover .gallery-item__image { transform: scale(1.04); }
+.gallery-item__cap {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: 1.4rem 1rem 0.8rem;
+  color: #fff;
+  font-weight: 650;
+  font-size: 1rem;
+  background: linear-gradient(180deg, transparent, rgba(10, 26, 34, 0.85));
+}
+.gallery-item__badge {
+  position: absolute;
+  top: 0.6rem;
+  left: 0.6rem;
+  background: rgba(10, 26, 34, 0.78);
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.25rem 0.55rem;
+  border-radius: 999px;
+  z-index: 2;
+}
+.gallery-item__country {
+  position: absolute;
+  bottom: 0.6rem;
+  left: 0.6rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #f3d68a;
+  text-shadow: 0 1px 2px rgba(0,0,0,0.6);
+  z-index: 2;
+}
 .lightbox { position: fixed; inset: 0; z-index: 300; background: rgba(8, 20, 26, 0.94); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 1.2rem; }
 .lightbox__stage { max-width: 1020px; width: 100%; }
 .lightbox__stage img { max-height: 68vh; width: 100%; object-fit: contain; border-radius: 12px; }
@@ -600,6 +694,7 @@ details.admin-edit summary { cursor: pointer; font-weight: 650; color: var(--sea
   .country-aside { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
   .country-aside__map { grid-column: 1 / -1; }
   .feature-card__media { min-height: 220px; }
+  .gallery-grid { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
 }
 @media (max-width: 768px) {
   .country-footer__grid { grid-template-columns: 1fr; }
@@ -619,7 +714,8 @@ details.admin-edit summary { cursor: pointer; font-weight: 650; color: var(--sea
   .footer-grid { grid-template-columns: 1fr; }
   .btn { min-height: 48px; }
   .card-grid { grid-template-columns: 1fr; }
-  .gallery-grid { columns: 1; }
+  .gallery-grid { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 0.9rem; }
+  .gallery-item__cap { padding: 1.2rem 0.9rem 0.7rem; font-size: 0.95rem; }
   .media-grid, .place-grid { grid-template-columns: 1fr; }
   .map-list ul { columns: 1; }
   .country-aside { grid-template-columns: 1fr; }
@@ -631,7 +727,7 @@ details.admin-edit summary { cursor: pointer; font-weight: 650; color: var(--sea
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
   .marquee__track { animation: none; flex-wrap: wrap; width: auto; }
   .hero__slide { transition: none; }
-  .typing-line__cursor { animation: none !important; opacity: 0; }
+  .hero-title__cursor { animation: none !important; opacity: 0; }
 }
 
 /* ---------- Identity heroes, typing line & visibility pass (2026) ---------- */
@@ -646,9 +742,16 @@ details.admin-edit summary { cursor: pointer; font-weight: 650; color: var(--sea
 .breadcrumbs--on-hero span[aria-hidden] { color: rgba(255, 255, 255, 0.55); }
 .breadcrumbs--on-hero span[aria-current] { color: #f7de9a; font-weight: 650; }
 
-/* Typing line (home/search promotional only; headings are always static) */
-.typing-line { font-family: var(--serif); font-style: italic; font-size: clamp(1.15rem, 2.4vw, 1.55rem); color: #f7de9a; min-height: 1.7em; margin: 0 0 1.4rem; }
-.typing-line__cursor { display: inline-block; width: 3px; height: 1em; margin-left: 5px; background: #f3d68a; vertical-align: -0.12em; animation: typing-blink 1.05s steps(1) infinite; }
+/* Rotating hero heading (HeroTitle.js): the heading types through its
+   phrases, so the tallest wrap is reserved from first paint and typing never
+   shifts the lead/CTAs below it. 2.6em covers two 1.15 line-height lines
+   plus the serif inline box overflowing its line box (~0.1em below the last
+   line), which would otherwise grow the heading by a few pixels mid-rotation. */
+.hero-title { min-height: 2.6em; }
+.hero-title__cursor {
+  display: inline-block; width: 0.055em; min-width: 3px; height: 0.82em; margin-left: 0.05em;
+  background: #f3d68a; vertical-align: -0.08em; animation: typing-blink 1.05s steps(1) infinite;
+}
 @keyframes typing-blink { 50% { opacity: 0; } }
 
 /* Outlined hero button over photography: guaranteed dark backing + white edge */
@@ -685,7 +788,6 @@ details.admin-edit summary { cursor: pointer; font-weight: 650; color: var(--sea
   .hero, .hero--compact { min-height: 0; }
   .hero__content { padding-block: 3rem 2.2rem; }
   .hero__lead { font-size: 1rem; }
-  .typing-line { font-size: 1.08rem; margin-bottom: 1.1rem; }
   .hero__caption { max-width: 100%; }
   .section { padding-block: 2.3rem; }
   .section--tight { padding-block: 1.6rem; }

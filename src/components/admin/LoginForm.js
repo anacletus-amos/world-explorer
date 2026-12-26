@@ -26,7 +26,8 @@ export default function LoginForm({ nextPath = "" }) {
         setError(payload?.error?.message || "Sign-in failed. Please try again.");
         return;
       }
-      router.push(nextPath.startsWith("/admin") ? nextPath : "/admin");
+      const safeNext = /^\/admin(?:\/|\?|$)/.test(nextPath) && !nextPath.startsWith("//") ? nextPath : "/admin";
+      router.push(safeNext);
       router.refresh();
     } catch {
       setError("Could not reach the sign-in service. Please try again.");
